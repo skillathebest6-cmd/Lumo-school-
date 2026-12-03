@@ -83,6 +83,19 @@ export default function App() {
     return () => listener.subscription.unsubscribe()
   }, [])
 
+  const redeemingInviteRef=useRef(false)
+  useEffect(()=>{
+    if(!session||!pendingJoinCode||redeemingInviteRef.current)return
+    redeemingInviteRef.current=true
+    let active=true
+    ;(async()=>{
+      const {error:joinError}=await supabase.rpc('redeem_school_invitation',{p_code:pendingJoinCode})
+      if(!active)return
+      if(joinError){setError(joinError.message);redeemingInviteRef.current=false}
+      else{setPendingJoinCode('');window.sessionStorage.removeItem('lumo_pending_invite');setNotice('Votre compte est associé à votre établissement avec le rôle prévu par votre code.');redeemingInviteRef.current=false}
+    })()
+    return()=>{active=false}
+  },[session,pendingJoinCode])
   useEffect(() => { if (isPlatformAdmin) loadData() }, [isPlatformAdmin, loadData])
   useEffect(() => {
     if (!session || isPlatformAdmin) { setSchoolWorkspace(null); return }
@@ -112,11 +125,6 @@ export default function App() {
     e.preventDefault(); setError(''); setNotice(''); setLoading(true)
     const { data, error: e2 } = await supabase.auth.signInWithPassword(signIn)
     if (e2) setError(e2.message)
-    else if (pendingJoinCode) {
-      const {error:joinError}=await supabase.rpc('redeem_school_invitation',{p_code:pendingJoinCode})
-      if(joinError) setError(joinError.message)
-      else {setPendingJoinCode('');window.sessionStorage.removeItem('lumo_pending_invite');setNotice('Votre compte est associé à votre établissement avec le rôle prévu par votre code.')}
-    }
     else if ((data.user?.email || '').toLowerCase() === 'skilakamara@gmail.com') {
       const { data: activation, error: activationError } = await supabase.functions.invoke('initialize-founder')
       if (activationError) setNotice('Connexion réussie. Si ton adresse est confirmée, actualise la page pour vérifier l’activation Fondateur.')
