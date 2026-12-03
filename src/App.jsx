@@ -391,6 +391,8 @@ function SchoolAdminWorkspace({workspace,userEmail,onSignOut,language='fr'}) {
   const [units,setUnits] = useState([])
   const [payments,setPayments] = useState([])
   const [receipt,setReceipt] = useState(null)
+  const [paymentStudent,setPaymentStudent] = useState(null)
+  const [paymentForm,setPaymentForm] = useState({amount:'',payment_method:'cash'})
   const [loading,setLoading] = useState(true)
   const [saving,setSaving] = useState(false)
   const [error,setError] = useState('')
@@ -405,7 +407,7 @@ function SchoolAdminWorkspace({workspace,userEmail,onSignOut,language='fr'}) {
     setLoading(true); setError('')
     try {
       const [studentResult,unitResult,paymentResult] = await Promise.all([
-        supabase.from('students').select('id,student_number,first_name,last_name,class_label,status,date_of_birth,created_at').eq('school_id',schoolId).order('created_at',{ascending:false}),
+        supabase.from('students').select('id,student_number,first_name,last_name,class_label,status,date_of_birth,registration_fee,created_at').eq('school_id',schoolId).order('created_at',{ascending:false}),
         supabase.from('school_units').select('id,name,level,manager_title,is_active').eq('school_id',schoolId).order('created_at',{ascending:true}),
         supabase.from('student_payments').select('id,student_id,receipt_number,amount,currency_code,payment_method,created_at').eq('school_id',schoolId).order('created_at',{ascending:false}).limit(100)
       ])
@@ -428,6 +430,9 @@ function SchoolAdminWorkspace({workspace,userEmail,onSignOut,language='fr'}) {
   const currencyCode = school.currency_code || 'GNF'
   const formatMoney = value => { try { return new Intl.NumberFormat('fr-FR',{style:'currency',currency:currencyCode,maximumFractionDigits:currencyCode==='GNF'||currencyCode==='XOF'||currencyCode==='XAF'?0:2}).format(Number(value)||0) } catch { return (Number(value)||0).toLocaleString('fr-FR')+' '+currencyCode } }
   const totalCollected = payments.reduce((sum,p)=>sum+Number(p.amount||0),0)
+  const paidForStudent = studentId => payments.filter(p=>p.student_id===studentId).reduce((sum,p)=>sum+Number(p.amount||0),0)
+  const balanceForStudent = student => Math.max(0,Number(student.registration_fee||0)-paidForStudent(student.id))
+  const totalOutstanding = students.reduce((sum,s)=>sum+balanceForStudent(s),0)
   const menu = [{id:'overview',label:'Vue générale',icon:LayoutDashboard},{id:'students',label:'Inscriptions',icon:Users},{id:'payments',label:'Finances',icon:Wallet},{id:'units',label:'Cycles & unités',icon:GraduationCap},{id:'settings',label:'Établissement',icon:School}]
   const heading = menu.find(x=>x.id===section)?.label || 'Vue générale'
 
@@ -458,13 +463,42 @@ function SchoolAdminWorkspace({workspace,userEmail,onSignOut,language='fr'}) {
     } finally { setSaving(false) }
   }
 
+  function escapeReceipt(value) {
+    return String(value ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]))
+  }
   function printReceipt(r) {
-    const w = window.open('', '_blank', 'width=800,height=900')
-    if (!w) { setError('Autorisez les fenêtres contextuelles pour imprimer le reçu.'); return }
-    const amount = Number(r.amount).toLocaleString('fr-FR')+' '+r.currencyCode
-    const method = ({cash:'Espèces',mobile_money:'Mobile Money',bank_transfer:'Virement bancaire',card:'Carte bancaire',other:'Autre'})[r.paymentMethod] || r.paymentMethod
-    const html = '<!doctype html><html lang="fr"><meta charset="utf-8"><title>Reçu '+r.receiptNumber+'</title><style>body{font-family:Arial;background:#eef2f7;padding:35px;color:#17243b}.paper{max-width:700px;margin:auto;background:white;border-radius:18px;overflow:hidden}.head{background:linear-gradient(120deg,#101c35,#0e7180);color:white;padding:32px 38px}.brand{font-size:24px;font-weight:900}.sub{font-size:10px;letter-spacing:2px;color:#a5f3fc;margin-top:7px}.body{padding:38px}.kicker{font-size:10px;letter-spacing:2px;color:#0e8793;font-weight:bold}.title{font-size:30px;margin:10px 0 25px}.row{display:flex;justify-content:space-between;border-bottom:1px solid #e8edf3;padding:16px 0;font-size:13px}.info{background:#f4f8fb;border-radius:12px;padding:20px;margin:22px 0;line-height:2}.total{background:#effbfa;color:#0c7076;border-radius:12px;padding:22px;margin-top:22px;display:flex;justify-content:space-between;font-weight:bold}.total strong{font-size:24px}.foot{margin-top:36px;border-top:1px dashed #ccd7e2;padding-top:18px;color:#8290a2;font-size:11px}.print{display:block;margin:18px auto;padding:13px 22px;background:#101c35;color:white;border:0;border-radius:10px}@media print{body{background:white;padding:0}.paper{border-radius:0}.print{display:none}@page{size:A4;margin:15mm}}</style><body><article class="paper"><header class="head"><div class="brand">'+r.schoolName+'</div><div class="sub">LUMO SCHOOL · DOCUMENT OFFICIEL</div></header><main class="body"><div class="kicker">JUSTIFICATIF DE PAIEMENT · '+r.receiptNumber+'</div><h1 class="title">Reçu d’inscription</h1><div class="row"><span>Date</span><strong>'+new Date(r.createdAt).toLocaleString('fr-FR')+'</strong></div><div class="info"><b>Élève :</b> '+r.studentName+'<br><b>Matricule :</b> '+r.studentNumber+'<br><b>Classe :</b> '+r.classLabel+'<br><b>Mode de paiement :</b> '+method+'</div><div class="row"><span>Frais totaux</span><b>'+Number(r.fee).toLocaleString('fr-FR')+' '+r.currencyCode+'</b></div><div class="total"><span>MONTANT ENCAISSÉ</span><strong>'+amount+'</strong></div><div class="row"><span>Solde restant</span><b>'+Number(r.remaining).toLocaleString('fr-FR')+' '+r.currencyCode+'</b></div><footer class="foot">Document généré par LUMO SCHOOL · Merci pour votre confiance.</footer></main></article><button class="print" onclick="window.print()">Imprimer / Enregistrer en PDF</button></body></html>'
-    w.document.write(html); w.document.close(); w.focus()
+    const w=window.open('','_blank','width=800,height=900')
+    if(!w){setError('Autorisez les fenêtres contextuelles pour imprimer le reçu.');return}
+    const safe=key=>escapeReceipt(r[key])
+    const amount=Number(r.amount).toLocaleString('fr-FR')+' '+escapeReceipt(r.currencyCode)
+    const fee=Number(r.fee||0).toLocaleString('fr-FR')+' '+escapeReceipt(r.currencyCode)
+    const remaining=Number(r.remaining||0).toLocaleString('fr-FR')+' '+escapeReceipt(r.currencyCode)
+    const method=({cash:'Espèces',mobile_money:'Mobile Money',bank_transfer:'Virement bancaire',card:'Carte bancaire',other:'Autre'})[r.paymentMethod]||r.paymentMethod
+    const html='<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Reçu '+safe('receiptNumber')+'</title><style>*{box-sizing:border-box}body{font-family:Arial,sans-serif;background:#eef2f7;padding:35px;color:#17243b}.paper{max-width:700px;margin:auto;background:white;border-radius:18px;overflow:hidden;box-shadow:0 20px 50px #10213d15}.head{background:linear-gradient(120deg,#101c35,#0e7180);color:white;padding:32px 38px}.brand{font-size:24px;font-weight:900}.sub{font-size:10px;letter-spacing:2px;color:#a5f3fc;margin-top:7px}.body{padding:38px}.kicker{font-size:10px;letter-spacing:2px;color:#0e8793;font-weight:bold}.title{font-size:30px;margin:10px 0 25px}.row{display:flex;justify-content:space-between;gap:16px;border-bottom:1px solid #e8edf3;padding:16px 0;font-size:13px}.info{background:#f4f8fb;border-radius:12px;padding:20px;margin:22px 0;line-height:2}.total{background:#effbfa;color:#0c7076;border-radius:12px;padding:22px;margin-top:22px;display:flex;justify-content:space-between;gap:10px;font-weight:bold}.total strong{font-size:24px}.foot{margin-top:36px;border-top:1px dashed #ccd7e2;padding-top:18px;color:#8290a2;font-size:11px}.print{display:block;margin:18px auto;padding:13px 22px;background:#101c35;color:white;border:0;border-radius:10px}@media print{body{background:white;padding:0}.paper{border-radius:0;box-shadow:none}.print{display:none}@page{size:A4;margin:15mm}}</style></head><body><article class="paper"><header class="head"><div class="brand">'+safe('schoolName')+'</div><div class="sub">LUMO SCHOOL · DOCUMENT OFFICIEL</div></header><main class="body"><div class="kicker">JUSTIFICATIF DE PAIEMENT · '+safe('receiptNumber')+'</div><h1 class="title">Reçu de paiement</h1><div class="row"><span>Date</span><strong>'+escapeReceipt(new Date(r.createdAt).toLocaleString('fr-FR'))+'</strong></div><div class="info"><b>Élève :</b> '+safe('studentName')+'<br><b>Matricule :</b> '+safe('studentNumber')+'<br><b>Classe :</b> '+safe('classLabel')+'<br><b>Mode de paiement :</b> '+escapeReceipt(method)+'</div><div class="row"><span>Frais d’inscription</span><b>'+fee+'</b></div><div class="total"><span>MONTANT ENCAISSÉ</span><strong>'+amount+'</strong></div><div class="row"><span>Solde restant après ce paiement</span><b>'+remaining+'</b></div><footer class="foot">Document généré par LUMO SCHOOL · Conservez ce reçu comme justificatif de paiement.</footer></main></article><button class="print" onclick="window.print()">Imprimer / Enregistrer en PDF</button></body></html>'
+    w.document.open();w.document.write(html);w.document.close();w.focus()
+  }
+  async function collectPayment(e) {
+    e.preventDefault();setError('');setNotice('')
+    if(!paymentStudent)return
+    const amount=Number(paymentForm.amount),balance=balanceForStudent(paymentStudent)
+    if(!Number.isFinite(amount)||amount<=0||amount>balance){setError('Le montant doit être positif et ne pas dépasser le solde restant.');return}
+    setSaving(true)
+    try{
+      const receiptNumber='LUMO-'+new Date().getFullYear()+'-'+Date.now().toString(36).toUpperCase()
+      const {data:p,error:pe}=await supabase.from('student_payments').insert({school_id:schoolId,student_id:paymentStudent.id,receipt_number:receiptNumber,amount,currency_code:currencyCode,payment_method:paymentForm.payment_method,payment_type:'registration',description:'Règlement des frais d’inscription'}).select('id,receipt_number,amount,currency_code,payment_method,created_at').single()
+      if(pe)throw pe
+      setReceipt({schoolName:school.name,studentName:paymentStudent.first_name+' '+paymentStudent.last_name,studentNumber:paymentStudent.student_number,classLabel:paymentStudent.class_label||'Non renseignée',receiptNumber:p.receipt_number,amount:p.amount,fee:Number(paymentStudent.registration_fee||0),remaining:Math.max(0,balance-amount),currencyCode:p.currency_code,paymentMethod:p.payment_method,createdAt:p.created_at})
+      setPaymentStudent(null);setPaymentForm({amount:'',payment_method:'cash'})
+      setNotice('Versement enregistré. Le reçu est prêt à être imprimé.')
+      await loadWorkspace()
+    }catch(err){setError(err.message||'Impossible d’enregistrer le versement.')}
+    finally{setSaving(false)}
+  }
+  function reprintPayment(payment) {
+    const student=students.find(s=>s.id===payment.student_id)
+    if(!student){setError('Le dossier de cet élève est introuvable.');return}
+    const paidUntil=payments.filter(p=>p.student_id===student.id&&new Date(p.created_at)<=new Date(payment.created_at)).reduce((sum,p)=>sum+Number(p.amount||0),0)
+    printReceipt({schoolName:school.name,studentName:student.first_name+' '+student.last_name,studentNumber:student.student_number,classLabel:student.class_label||'Non renseignée',receiptNumber:payment.receipt_number,amount:payment.amount,fee:Number(student.registration_fee||0),remaining:Math.max(0,Number(student.registration_fee||0)-paidUntil),currencyCode:payment.currency_code,paymentMethod:payment.payment_method,createdAt:payment.created_at})
   }
 
   async function archiveStudent(student) {
