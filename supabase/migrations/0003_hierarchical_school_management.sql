@@ -57,15 +57,15 @@ using (
   or public.is_school_member(school_id)
 );
 
-create policy "school_units_manage_school_directors"
+create policy "school_units_manage_school_admins"
 on public.school_units for all to authenticated
 using (
   public.is_platform_admin()
-  or public.has_school_role(school_id, array['director']::public.school_role[])
+  or public.has_school_role(school_id, array['school_admin']::public.school_role[])
 )
 with check (
   public.is_platform_admin()
-  or public.has_school_role(school_id, array['director']::public.school_role[])
+  or public.has_school_role(school_id, array['school_admin']::public.school_role[])
 );
 
 create policy "unit_memberships_read_scoped"
@@ -76,15 +76,15 @@ using (
   or public.is_school_member(school_id)
 );
 
-create policy "unit_memberships_manage_school_directors"
+create policy "unit_memberships_manage_school_admins"
 on public.school_unit_memberships for all to authenticated
 using (
   public.is_platform_admin()
-  or public.has_school_role(school_id, array['director']::public.school_role[])
+  or public.has_school_role(school_id, array['school_admin']::public.school_role[])
 )
 with check (
   public.is_platform_admin()
-  or public.has_school_role(school_id, array['director']::public.school_role[])
+  or public.has_school_role(school_id, array['school_admin']::public.school_role[])
 );
 
 grant select, insert, update, delete on public.school_units,
