@@ -389,27 +389,32 @@ function SchoolAdminWorkspace({workspace,userEmail,onSignOut,language='fr'}) {
   const [section,setSection] = useState('overview')
   const [students,setStudents] = useState([])
   const [units,setUnits] = useState([])
+  const [payments,setPayments] = useState([])
+  const [receipt,setReceipt] = useState(null)
   const [loading,setLoading] = useState(true)
   const [saving,setSaving] = useState(false)
   const [error,setError] = useState('')
   const [notice,setNotice] = useState('')
   const [search,setSearch] = useState('')
   const [showStudentForm,setShowStudentForm] = useState(false)
-  const [studentForm,setStudentForm] = useState({first_name:'',last_name:'',student_number:'',class_label:'',date_of_birth:''})
+  const [studentForm,setStudentForm] = useState({first_name:'',last_name:'',student_number:'',class_label:'',date_of_birth:'',registration_fee:'',amount_paid:'',payment_method:'cash'})
   const [mobileNav,setMobileNav] = useState(false)
 
   const loadWorkspace = useCallback(async () => {
     if (!schoolId || !isSchoolAdmin) { setLoading(false); return }
     setLoading(true); setError('')
     try {
-      const [studentResult,unitResult] = await Promise.all([
+      const [studentResult,unitResult,paymentResult] = await Promise.all([
         supabase.from('students').select('id,student_number,first_name,last_name,class_label,status,date_of_birth,created_at').eq('school_id',schoolId).order('created_at',{ascending:false}),
-        supabase.from('school_units').select('id,name,level,manager_title,is_active').eq('school_id',schoolId).order('created_at',{ascending:true})
+        supabase.from('school_units').select('id,name,level,manager_title,is_active').eq('school_id',schoolId).order('created_at',{ascending:true}),
+        supabase.from('student_payments').select('id,student_id,receipt_number,amount,currency_code,payment_method,created_at').eq('school_id',schoolId).order('created_at',{ascending:false}).limit(100)
       ])
       if (studentResult.error) throw studentResult.error
       if (unitResult.error) throw unitResult.error
+      if (paymentResult.error) throw paymentResult.error
       setStudents(studentResult.data || [])
       setUnits(unitResult.data || [])
+      setPayments(paymentResult.data || [])
     } catch(e) { setError(e.message || 'Impossible de charger les données de votre établissement.') }
     finally { setLoading(false) }
   },[schoolId,isSchoolAdmin])
@@ -421,26 +426,45 @@ function SchoolAdminWorkspace({workspace,userEmail,onSignOut,language='fr'}) {
   const classCount = new Set(students.map(s=>s.class_label).filter(Boolean)).size
   const filteredStudents = students.filter(s=>([s.first_name,s.last_name,s.student_number,s.class_label].filter(Boolean).join(' ').toLowerCase()).includes(search.toLowerCase()))
   const currencyCode = school.currency_code || 'GNF'
+  const formatMoney = value => { try { return new Intl.NumberFormat('fr-FR',{style:'currency',currency:currencyCode,maximumFractionDigits:currencyCode==='GNF'||currencyCode==='XOF'||currencyCode==='XAF'?0:2}).format(Number(value)||0) } catch { return (Number(value)||0).toLocaleString('fr-FR')+' '+currencyCode } }
+  const totalCollected = payments.reduce((sum,p)=>sum+Number(p.amount||0),0)
   const menu = [{id:'overview',label:'Vue générale',icon:LayoutDashboard},{id:'students',label:'Élèves',icon:Users},{id:'units',label:'Cycles & unités',icon:GraduationCap},{id:'settings',label:'Établissement',icon:School}]
   const heading = menu.find(x=>x.id===section)?.label || 'Vue générale'
 
   async function addStudent(e) {
     e.preventDefault(); setError(''); setNotice('')
-    if (!studentForm.first_name.trim() || !studentForm.last_name.trim()) {setError('Le prénom et le nom sont obligatoires.');return}
-    setSaving(true)
+    if (!studentForm.first_name.trim() || !studentForm.last_name.trim()) { setError('Le prénom et le nom sont obligatoires.'); return }
+    const fee = Number(studentForm.registration_fee), paid = Number(studentForm.amount_paid || 0)
+    if (!Number.isFinite(fee) || fee <= 0) { setError('Indiquez les frais d’inscription.'); return }
+    if (!Number.isFinite(paid) || paid < 0 || paid > fee) { setError('Le versement doit être compris entre zéro et le montant total.'); return }
+    setSaving(true); let createdId = null
     try {
-      const studentNumber = studentForm.student_number.trim() || 'LUMO-'+Date.now().toString().slice(-8)
-      const {error:insertError} = await supabase.from('students').insert({
-        school_id:schoolId,student_number:studentNumber,first_name:studentForm.first_name.trim(),
-        last_name:studentForm.last_name.trim(),class_label:studentForm.class_label.trim() || null,
-        date_of_birth:studentForm.date_of_birth || null,status:'active'
-      })
+      const studentNumber = studentForm.student_number.trim() || 'LUMO-' + Date.now().toString().slice(-8)
+      const {data:student,error:insertError} = await supabase.from('students').insert({school_id:schoolId,student_number:studentNumber,first_name:studentForm.first_name.trim(),last_name:studentForm.last_name.trim(),class_label:studentForm.class_label.trim()||null,date_of_birth:studentForm.date_of_birth||null,status:'active'}).select('id,student_number,first_name,last_name,class_label').single()
       if (insertError) throw insertError
-      setStudentForm({first_name:'',last_name:'',student_number:'',class_label:'',date_of_birth:''})
-      setShowStudentForm(false); setNotice('Élève ajouté avec succès.')
+      createdId = student.id
+      if (paid > 0) {
+        const receiptNumber = 'LUMO-' + new Date().getFullYear() + '-' + Date.now().toString(36).toUpperCase()
+        const {data:p,error:pe} = await supabase.from('student_payments').insert({school_id:schoolId,student_id:student.id,receipt_number:receiptNumber,amount:paid,currency_code:currencyCode,payment_method:studentForm.payment_method,payment_type:'registration',description:'Frais d’inscription'}).select('id,receipt_number,amount,currency_code,payment_method,created_at').single()
+        if (pe) throw pe
+        setReceipt({schoolName:school.name,studentName:student.first_name+' '+student.last_name,studentNumber:student.student_number,classLabel:student.class_label||'Non renseignée',receiptNumber:p.receipt_number,amount:paid,fee:fee,remaining:fee-paid,currencyCode:currencyCode,paymentMethod:p.payment_method,createdAt:p.created_at})
+      }
+      setStudentForm({first_name:'',last_name:'',student_number:'',class_label:'',date_of_birth:'',registration_fee:'',amount_paid:'',payment_method:'cash'})
+      setShowStudentForm(false); setNotice(paid>0?'Inscription enregistrée. Le reçu est prêt.':'Inscription enregistrée sans versement.')
       await loadWorkspace()
-    } catch(e2) { setError(e2.message || 'Impossible d’ajouter cet élève.') }
-    finally { setSaving(false) }
+    } catch(e2) {
+      if (createdId) await supabase.from('students').delete().eq('id',createdId).eq('school_id',schoolId)
+      setError(e2.message || 'Impossible d’enregistrer cette inscription.')
+    } finally { setSaving(false) }
+  }
+
+  function printReceipt(r) {
+    const w = window.open('', '_blank', 'width=800,height=900')
+    if (!w) { setError('Autorisez les fenêtres contextuelles pour imprimer le reçu.'); return }
+    const amount = Number(r.amount).toLocaleString('fr-FR')+' '+r.currencyCode
+    const method = ({cash:'Espèces',mobile_money:'Mobile Money',bank_transfer:'Virement bancaire',card:'Carte bancaire',other:'Autre'})[r.paymentMethod] || r.paymentMethod
+    const html = '<!doctype html><html lang="fr"><meta charset="utf-8"><title>Reçu '+r.receiptNumber+'</title><style>body{font-family:Arial;background:#eef2f7;padding:35px;color:#17243b}.paper{max-width:700px;margin:auto;background:white;border-radius:18px;overflow:hidden}.head{background:linear-gradient(120deg,#101c35,#0e7180);color:white;padding:32px 38px}.brand{font-size:24px;font-weight:900}.sub{font-size:10px;letter-spacing:2px;color:#a5f3fc;margin-top:7px}.body{padding:38px}.kicker{font-size:10px;letter-spacing:2px;color:#0e8793;font-weight:bold}.title{font-size:30px;margin:10px 0 25px}.row{display:flex;justify-content:space-between;border-bottom:1px solid #e8edf3;padding:16px 0;font-size:13px}.info{background:#f4f8fb;border-radius:12px;padding:20px;margin:22px 0;line-height:2}.total{background:#effbfa;color:#0c7076;border-radius:12px;padding:22px;margin-top:22px;display:flex;justify-content:space-between;font-weight:bold}.total strong{font-size:24px}.foot{margin-top:36px;border-top:1px dashed #ccd7e2;padding-top:18px;color:#8290a2;font-size:11px}.print{display:block;margin:18px auto;padding:13px 22px;background:#101c35;color:white;border:0;border-radius:10px}@media print{body{background:white;padding:0}.paper{border-radius:0}.print{display:none}@page{size:A4;margin:15mm}}</style><body><article class="paper"><header class="head"><div class="brand">'+r.schoolName+'</div><div class="sub">LUMO SCHOOL · DOCUMENT OFFICIEL</div></header><main class="body"><div class="kicker">JUSTIFICATIF DE PAIEMENT · '+r.receiptNumber+'</div><h1 class="title">Reçu d’inscription</h1><div class="row"><span>Date</span><strong>'+new Date(r.createdAt).toLocaleString('fr-FR')+'</strong></div><div class="info"><b>Élève :</b> '+r.studentName+'<br><b>Matricule :</b> '+r.studentNumber+'<br><b>Classe :</b> '+r.classLabel+'<br><b>Mode de paiement :</b> '+method+'</div><div class="row"><span>Frais totaux</span><b>'+Number(r.fee).toLocaleString('fr-FR')+' '+r.currencyCode+'</b></div><div class="total"><span>MONTANT ENCAISSÉ</span><strong>'+amount+'</strong></div><div class="row"><span>Solde restant</span><b>'+Number(r.remaining).toLocaleString('fr-FR')+' '+r.currencyCode+'</b></div><footer class="foot">Document généré par LUMO SCHOOL · Merci pour votre confiance.</footer></main></article><button class="print" onclick="window.print()">Imprimer / Enregistrer en PDF</button></body></html>'
+    w.document.write(html); w.document.close(); w.focus()
   }
 
   async function archiveStudent(student) {
@@ -484,6 +508,7 @@ function SchoolAdminWorkspace({workspace,userEmail,onSignOut,language='fr'}) {
       </div>
     </main>
     <YasmineChat userRole={workspace.role} schoolName={school.name} language={language}/>
+    {receipt&&<div className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/60 p-4"><div className="w-full max-w-md rounded-3xl bg-white p-6 shadow-2xl"><div className="text-xs font-bold uppercase tracking-widest text-emerald-700">Paiement enregistré</div><h3 className="mt-2 text-xl font-black">Votre reçu est prêt</h3><p className="mt-1 text-xs text-slate-500">Référence : {receipt.receiptNumber}</p><div className="mt-5 rounded-2xl bg-cyan-50 p-5"><div className="text-xs text-slate-500">{receipt.studentName}</div><div className="mt-2 text-3xl font-black text-cyan-800">{formatMoney(receipt.amount)}</div><div className="mt-2 text-xs text-slate-500">Solde restant : {formatMoney(receipt.remaining)}</div></div><div className="mt-5 flex gap-2"><button onClick={()=>printReceipt(receipt)} className="primary flex-1"><Printer size={17}/> Imprimer / PDF</button><button onClick={()=>setReceipt(null)} className="secondary">Fermer</button></div></div></div>}
     {showStudentForm&&<div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4"><form onSubmit={addStudent} className="max-h-[92vh] w-full max-w-xl overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl"><div className="flex items-center justify-between"><div><h3 className="text-xl font-black">Inscrire un élève</h3><p className="mt-1 text-xs text-slate-500">Création d’un dossier dans {school.name}</p></div><button type="button" onClick={()=>setShowStudentForm(false)} className="icon-btn"><X size={18}/></button></div><div className="mt-5 grid gap-4 sm:grid-cols-2"><Field label="Prénom"><input required className="field" value={studentForm.first_name} onChange={e=>setStudentForm({...studentForm,first_name:e.target.value})}/></Field><Field label="Nom"><input required className="field" value={studentForm.last_name} onChange={e=>setStudentForm({...studentForm,last_name:e.target.value})}/></Field><Field label="Matricule (facultatif)"><input className="field" value={studentForm.student_number} onChange={e=>setStudentForm({...studentForm,student_number:e.target.value})} placeholder="Généré automatiquement si vide"/></Field><Field label="Classe"><input className="field" value={studentForm.class_label} onChange={e=>setStudentForm({...studentForm,class_label:e.target.value})} placeholder="Ex. 7e année A"/></Field><Field label="Date de naissance"><input type="date" className="field" value={studentForm.date_of_birth} onChange={e=>setStudentForm({...studentForm,date_of_birth:e.target.value})}/></Field></div><div className="mt-6 flex justify-end gap-2"><button type="button" className="secondary" onClick={()=>setShowStudentForm(false)}>Annuler</button><button disabled={saving} className="primary">{saving?'Enregistrement…':'Enregistrer l’élève'}</button></div></form></div>}
   </div>
 }
