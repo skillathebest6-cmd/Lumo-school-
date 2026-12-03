@@ -1,7 +1,7 @@
 // UI permission map. Database RLS remains the actual security boundary.
 export const ROLE = Object.freeze({
-  FOUNDER: 'super_admin',
-  PLATFORM_ADMIN: 'super_admin',
+  FOUNDER: 'founder',
+  PLATFORM_ADMIN: 'platform_admin',
   SCHOOL_ADMIN: 'school_admin',
   DIRECTOR: 'director_primary',
   DIRECTOR_PRIMARY: 'director_primary',
@@ -47,8 +47,11 @@ const unitManagementPermissions = [
   'unit.reports.read',
 ]
 
+const platformAdminPermissions = platformPermissions.filter(permission => permission !== 'platform.founder_authority')
+
 export const ROLE_ACCESS = Object.freeze({
   [ROLE.FOUNDER]: platformPermissions,
+  [ROLE.PLATFORM_ADMIN]: platformAdminPermissions,
   [ROLE.SCHOOL_ADMIN]: [
     'school.dashboard',
     'school.profile.manage',
