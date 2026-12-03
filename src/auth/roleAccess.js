@@ -2,7 +2,8 @@
 export const ROLE = Object.freeze({
   FOUNDER: 'super_admin',
   PLATFORM_ADMIN: 'super_admin',
-  DIRECTOR: 'director',
+  SCHOOL_ADMIN: 'school_admin',
+  DIRECTOR: 'director_primary',
   DIRECTOR_PRIMARY: 'director_primary',
   DG_COLLEGE: 'dg_college',
   PROVISEUR_LYCEE: 'proviseur_lycee',
@@ -48,13 +49,12 @@ const unitManagementPermissions = [
 
 export const ROLE_ACCESS = Object.freeze({
   [ROLE.FOUNDER]: platformPermissions,
-  [ROLE.DIRECTOR]: [
+  [ROLE.SCHOOL_ADMIN]: [
     'school.dashboard',
     'school.profile.manage',
     'school.units.manage',
     'school.memberships.manage',
     'school.reports.read',
-    ...unitManagementPermissions,
   ],
   [ROLE.DIRECTOR_PRIMARY]: unitManagementPermissions,
   [ROLE.DG_COLLEGE]: unitManagementPermissions,
