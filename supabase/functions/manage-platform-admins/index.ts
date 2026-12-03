@@ -19,7 +19,7 @@ Deno.serve(async (req: Request) => {
 
   try {
     const authHeader = req.headers.get("Authorization") || "";
-    const token = authHeader.replace(/^Bearer\\s+/i, "");
+    const token = authHeader.replace(/^Bearer\s+/i, "");
     if (!token) return json({ error: "Authentication required" }, 401);
 
     const url = Deno.env.get("SUPABASE_URL")!;
@@ -56,7 +56,7 @@ Deno.serve(async (req: Request) => {
       return json({ admins });
     }
 
-    if (!["grant", "revoke"].includes(action) || !email || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) {
+    if (!["grant", "revoke"].includes(action) || !email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       return json({ error: "Action or email invalid" }, 400);
     }
 
