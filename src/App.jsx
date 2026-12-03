@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { supabase, isSupabaseConfigured } from './lib/supabase'
-import { LayoutDashboard, School, KeyRound, Users, LogOut, Plus, RefreshCw, Search, Copy, CheckCircle2, AlertCircle, Menu, X, GraduationCap, ShieldCheck, Clock3, Globe2, Eye, EyeOff, ArrowRight, Sparkles, BookOpen, LockKeyhole, Mail, UserRound, Send, Bot, Wallet, Printer, Download, Camera, TrendingUp, CalendarCheck, BookMarked } from 'lucide-react'
+import { LayoutDashboard, School, KeyRound, Users, LogOut, Plus, RefreshCw, Search, Copy, CheckCircle2, AlertCircle, Menu, X, GraduationCap, ShieldCheck, Clock3, Globe2, Eye, EyeOff, ArrowRight, Sparkles, BookOpen, LockKeyhole, Mail, UserRound, Send, Bot, Wallet, Printer, Download, Camera, TrendingUp, CalendarCheck, BookMarked, ImagePlus } from 'lucide-react'
 
 const unitTemplates = [
   { level: 'primary', name: 'École primaire', manager_title: 'Directeur du primaire' },
@@ -94,7 +94,7 @@ export default function App() {
       if(!active)return
       if(joinError){setError(joinError.message);redeemingInviteRef.current=false}
       else{
-        const {data:membership,error:membershipError}=await supabase.from('school_memberships').select('role,class_label,schools(id,name,license_expires_at,status,currency_code)').eq('user_id',session.user.id).eq('is_active',true).limit(1).maybeSingle()
+        const {data:membership,error:membershipError}=await supabase.from('school_memberships').select('role,class_label,schools(id,name,license_expires_at,status,currency_code,logo_path,stamp_path)').eq('user_id',session.user.id).eq('is_active',true).limit(1).maybeSingle()
         if(membershipError){setError(membershipError.message);redeemingInviteRef.current=false;return}
         setSchoolWorkspace(membership||null);setPendingJoinCode('');window.sessionStorage.removeItem('lumo_pending_invite');setNotice('Votre compte est associé à votre établissement avec le rôle prévu par votre code.');redeemingInviteRef.current=false
       }
@@ -107,7 +107,7 @@ export default function App() {
     let alive = true
     setSchoolWorkspaceLoading(true)
     supabase.from('school_memberships')
-      .select('role,class_label,schools(id,name,license_expires_at,status,currency_code)')
+      .select('role,class_label,schools(id,name,license_expires_at,status,currency_code,logo_path,stamp_path)')
       .eq('user_id', session.user.id)
       .eq('is_active', true)
       .limit(1)
@@ -179,7 +179,7 @@ export default function App() {
           const { error: currencyError } = await supabase.from('schools').update({ currency_code: signUp.currency_code }).eq('id', schoolId)
           if (currencyError) throw currencyError
         }
-        const { data: membership, error: membershipError } = await supabase.from('school_memberships').select('role,class_label,schools(id,name,license_expires_at,status,currency_code)').eq('user_id', data.session.user.id).eq('is_active', true).limit(1).maybeSingle()
+        const { data: membership, error: membershipError } = await supabase.from('school_memberships').select('role,class_label,schools(id,name,license_expires_at,status,currency_code,logo_path,stamp_path)').eq('user_id', data.session.user.id).eq('is_active', true).limit(1).maybeSingle()
         if (membershipError) throw membershipError
         setSchoolWorkspace(membership || null)
         setNotice('Félicitations ! Votre école « ' + signUp.schoolName.trim() + ' » est créée et activée. Votre espace scolaire est prêt.')
@@ -205,7 +205,7 @@ export default function App() {
         setSession(loginData.session)
         const {error:redeemError}=await supabase.rpc('redeem_school_invitation',{p_code:joinForm.accessCode.trim().toUpperCase()})
         if(redeemError)throw redeemError
-        const {data:membership,error:membershipError}=await supabase.from('school_memberships').select('role,class_label,schools(id,name,license_expires_at,status,currency_code)').eq('user_id',loginData.user.id).eq('is_active',true).limit(1).maybeSingle()
+        const {data:membership,error:membershipError}=await supabase.from('school_memberships').select('role,class_label,schools(id,name,license_expires_at,status,currency_code,logo_path,stamp_path)').eq('user_id',loginData.user.id).eq('is_active',true).limit(1).maybeSingle()
         if(membershipError)throw membershipError
         setSchoolWorkspace(membership||null)
         setNotice('Compte connecté et rattaché à l’établissement avec le rôle attribué.')
@@ -218,7 +218,7 @@ export default function App() {
         setSession(data.session)
         const {error:joinError}=await supabase.rpc('redeem_school_invitation',{p_code:joinForm.accessCode.trim().toUpperCase()})
         if(joinError)throw joinError
-        const {data:membership,error:membershipError}=await supabase.from('school_memberships').select('role,class_label,schools(id,name,license_expires_at,status,currency_code)').eq('user_id',data.session.user.id).eq('is_active',true).limit(1).maybeSingle()
+        const {data:membership,error:membershipError}=await supabase.from('school_memberships').select('role,class_label,schools(id,name,license_expires_at,status,currency_code,logo_path,stamp_path)').eq('user_id',data.session.user.id).eq('is_active',true).limit(1).maybeSingle()
         if(membershipError)throw membershipError
         setSchoolWorkspace(membership||null)
         setNotice('Bienvenue ! Ton compte est associé à ton établissement avec le rôle attribué.')
@@ -849,6 +849,40 @@ function SchoolAdminWorkspace({workspace,userEmail,onSignOut,language='fr'}) {
   const [notice,setNotice] = useState('')
   const [search,setSearch] = useState('')
   const [selectedClass,setSelectedClass] = useState('all')
+  const [branding,setBranding] = useState({logoUrl:'',stampUrl:'',logoPath:school.logo_path||'',stampPath:school.stamp_path||''})
+  const [brandingBusy,setBrandingBusy] = useState('')
+  const [brandingError,setBrandingError] = useState('')
+  useEffect(()=>{
+    let active=true
+    ;(async()=>{
+      const [logo,stamp]=await Promise.all([
+        school.logo_path?supabase.storage.from('school-branding').createSignedUrl(school.logo_path,3600):Promise.resolve({data:null}),
+        school.stamp_path?supabase.storage.from('school-branding').createSignedUrl(school.stamp_path,3600):Promise.resolve({data:null})
+      ])
+      if(active)setBranding({logoUrl:logo.data?.signedUrl||'',stampUrl:stamp.data?.signedUrl||'',logoPath:school.logo_path||'',stampPath:school.stamp_path||''})
+    })()
+    return()=>{active=false}
+  },[schoolId,school.logo_path,school.stamp_path])
+  async function uploadSchoolBranding(kind,file){
+    if(!file)return
+    setBrandingBusy(kind);setBrandingError('');setError('')
+    try{
+      if(!['image/png','image/jpeg','image/webp'].includes(file.type))throw new Error('Format accepté : PNG, JPG ou WebP.')
+      if(file.size>5*1024*1024)throw new Error('Le fichier ne doit pas dépasser 5 Mo.')
+      const ext=file.type==='image/png'?'png':file.type==='image/webp'?'webp':'jpg'
+      const path=schoolId+'/'+kind+'-'+Date.now()+'.'+ext
+      const {error:uploadError}=await supabase.storage.from('school-branding').upload(path,file,{upsert:true,contentType:file.type})
+      if(uploadError)throw uploadError
+      const column=kind==='logo'?'logo_path':'stamp_path'
+      const {error:updateError}=await supabase.from('schools').update({[column]:path}).eq('id',schoolId)
+      if(updateError){await supabase.storage.from('school-branding').remove([path]);throw updateError}
+      const {data:signed,error:signedError}=await supabase.storage.from('school-branding').createSignedUrl(path,3600)
+      if(signedError)throw signedError
+      setBranding(current=>({...current,[kind+'Url']:signed.signedUrl,[kind+'Path']:path}))
+      setNotice(kind==='logo'?'Logo de l’établissement enregistré.':'Cachet de l’établissement enregistré.')
+    }catch(err){setBrandingError(err.message||'Téléversement impossible.')}
+    finally{setBrandingBusy('')}
+  }
   const [invitations,setInvitations] = useState([])
   const [invitationForm,setInvitationForm] = useState({role:'teacher',unit_id:'',class_label:'',subject_label:'',student_id:'',expires_days:'7'})
   const [generatedInvitation,setGeneratedInvitation] = useState(null)
@@ -1064,7 +1098,7 @@ function SchoolAdminWorkspace({workspace,userEmail,onSignOut,language='fr'}) {
         const receiptNumber = 'LUMO-' + new Date().getFullYear() + '-' + Date.now().toString(36).toUpperCase()
         const {data:p,error:pe} = await supabase.from('student_payments').insert({school_id:schoolId,student_id:student.id,receipt_number:receiptNumber,amount:paid,currency_code:currencyCode,payment_method:studentForm.payment_method,payment_type:'registration',description:'Frais d’inscription'}).select('id,receipt_number,amount,currency_code,payment_method,created_at').single()
         if (pe) throw pe
-        setReceipt({schoolName:school.name,studentName:student.first_name+' '+student.last_name,studentNumber:student.student_number,classLabel:student.class_label||'Non renseignée',receiptNumber:p.receipt_number,amount:paid,fee:fee,remaining:fee-paid,currencyCode:currencyCode,paymentMethod:p.payment_method,createdAt:p.created_at})
+        setReceipt({schoolName:school.name,studentName:student.first_name+' '+student.last_name,studentNumber:student.student_number,classLabel:student.class_label||'Non renseignée',receiptNumber:p.receipt_number,documentId:p.id,amount:paid,fee:fee,remaining:fee-paid,currencyCode:currencyCode,paymentMethod:p.payment_method,createdAt:p.created_at})
       }
       setStudentForm({first_name:'',last_name:'',student_number:'',unit_id:'',class_label:'',date_of_birth:'',guardian_name:'',guardian_phone:'',address:'',registration_fee:'',amount_paid:'0',payment_method:'cash'})
       setShowStudentForm(false); setNotice(paid>0?'Inscription enregistrée. Le reçu est prêt.':'Inscription enregistrée sans versement.')
@@ -1086,7 +1120,7 @@ function SchoolAdminWorkspace({workspace,userEmail,onSignOut,language='fr'}) {
     const fee=Number(r.fee||0).toLocaleString('fr-FR')+' '+escapeReceipt(r.currencyCode)
     const remaining=Number(r.remaining||0).toLocaleString('fr-FR')+' '+escapeReceipt(r.currencyCode)
     const method=({cash:'Espèces',mobile_money:'Mobile Money',bank_transfer:'Virement bancaire',card:'Carte bancaire',other:'Autre'})[r.paymentMethod]||r.paymentMethod
-    const html='<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Reçu '+safe('receiptNumber')+'</title><style>*{box-sizing:border-box}body{font-family:Arial,sans-serif;background:#eef2f7;padding:35px;color:#17243b}.paper{max-width:700px;margin:auto;background:white;border-radius:18px;overflow:hidden;box-shadow:0 20px 50px #10213d15}.head{background:linear-gradient(120deg,#101c35,#0e7180);color:white;padding:32px 38px}.brand{font-size:24px;font-weight:900}.sub{font-size:10px;letter-spacing:2px;color:#a5f3fc;margin-top:7px}.body{padding:38px}.kicker{font-size:10px;letter-spacing:2px;color:#0e8793;font-weight:bold}.title{font-size:30px;margin:10px 0 25px}.row{display:flex;justify-content:space-between;gap:16px;border-bottom:1px solid #e8edf3;padding:16px 0;font-size:13px}.info{background:#f4f8fb;border-radius:12px;padding:20px;margin:22px 0;line-height:2}.total{background:#effbfa;color:#0c7076;border-radius:12px;padding:22px;margin-top:22px;display:flex;justify-content:space-between;gap:10px;font-weight:bold}.total strong{font-size:24px}.foot{margin-top:36px;border-top:1px dashed #ccd7e2;padding-top:18px;color:#8290a2;font-size:11px}.print{display:block;margin:18px auto;padding:13px 22px;background:#101c35;color:white;border:0;border-radius:10px}@media print{body{background:white;padding:0}.paper{border-radius:0;box-shadow:none}.print{display:none}@page{size:A4;margin:15mm}}</style></head><body><article class="paper"><header class="head"><div class="brand">'+safe('schoolName')+'</div><div class="sub">LUMO SCHOOL · DOCUMENT OFFICIEL</div></header><main class="body"><div class="kicker">JUSTIFICATIF DE PAIEMENT · '+safe('receiptNumber')+'</div><h1 class="title">Reçu de paiement</h1><div class="row"><span>Date</span><strong>'+escapeReceipt(new Date(r.createdAt).toLocaleString('fr-FR'))+'</strong></div><div class="info"><b>Élève :</b> '+safe('studentName')+'<br><b>Matricule :</b> '+safe('studentNumber')+'<br><b>Classe :</b> '+safe('classLabel')+'<br><b>Mode de paiement :</b> '+escapeReceipt(method)+'</div><div class="row"><span>Frais d’inscription</span><b>'+fee+'</b></div><div class="total"><span>MONTANT ENCAISSÉ</span><strong>'+amount+'</strong></div><div class="row"><span>Solde restant après ce paiement</span><b>'+remaining+'</b></div><footer class="foot">Document généré par LUMO SCHOOL · Conservez ce reçu comme justificatif de paiement.</footer></main></article><button class="print" onclick="window.print()">Imprimer / Enregistrer en PDF</button></body></html>'
+    const html='<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Reçu '+safe('receiptNumber')+'</title><style>*{box-sizing:border-box}body{font-family:Arial,sans-serif;background:#eef2f7;padding:35px;color:#17243b}.paper{max-width:700px;margin:auto;background:white;border-radius:18px;overflow:hidden;box-shadow:0 20px 50px #10213d15}.head{background:linear-gradient(120deg,#101c35,#0e7180);color:white;padding:32px 38px}.brand{font-size:24px;font-weight:900}.sub{font-size:10px;letter-spacing:2px;color:#a5f3fc;margin-top:7px}.body{padding:38px}.kicker{font-size:10px;letter-spacing:2px;color:#0e8793;font-weight:bold}.title{font-size:30px;margin:10px 0 25px}.row{display:flex;justify-content:space-between;gap:16px;border-bottom:1px solid #e8edf3;padding:16px 0;font-size:13px}.info{background:#f4f8fb;border-radius:12px;padding:20px;margin:22px 0;line-height:2}.total{background:#effbfa;color:#0c7076;border-radius:12px;padding:22px;margin-top:22px;display:flex;justify-content:space-between;gap:10px;font-weight:bold}.total strong{font-size:24px}.foot{margin-top:36px;border-top:1px dashed #ccd7e2;padding-top:18px;color:#8290a2;font-size:11px}.print{display:block;margin:18px auto;padding:13px 22px;background:#101c35;color:white;border:0;border-radius:10px}@media print{body{background:white;padding:0}.paper{border-radius:0;box-shadow:none}.print{display:none}@page{size:A4;margin:15mm}}</style></head><body><article class="paper"><header class="head"><div style="display:flex;align-items:center;gap:18px"><div style="width:76px;height:76px;background:#fff;border-radius:12px;display:grid;place-items:center;overflow:hidden">${branding.logoUrl?'<img src="'+escapeReceipt(branding.logoUrl)+'" style="max-width:100%;max-height:100%;object-fit:contain">':''}</div><div><div class="brand">'+safe('schoolName')+'</div><div class="sub">LUMO SCHOOL · DOCUMENT OFFICIEL</div></div></div></header><main class="body"><div class="kicker">JUSTIFICATIF DE PAIEMENT · '+safe('receiptNumber')+'</div><h1 class="title">Reçu de paiement</h1><div class="row"><span>Date</span><strong>'+escapeReceipt(new Date(r.createdAt).toLocaleString('fr-FR'))+'</strong></div><div class="info"><b>Élève :</b> '+safe('studentName')+'<br><b>Matricule :</b> '+safe('studentNumber')+'<br><b>Classe :</b> '+safe('classLabel')+'<br><b>Mode de paiement :</b> '+escapeReceipt(method)+'</div><div class="row"><span>Frais d’inscription</span><b>'+fee+'</b></div><div class="total"><span>MONTANT ENCAISSÉ</span><strong>'+amount+'</strong></div><div class="row"><span>Solde restant après ce paiement</span><b>'+remaining+'</b></div><div style="display:flex;align-items:center;justify-content:space-between;gap:20px;margin-top:28px"><div style="text-align:center;min-width:130px">${branding.stampUrl?'<img src="'+escapeReceipt(branding.stampUrl)+'" style="width:105px;height:85px;object-fit:contain">':'<div style="height:75px"></div>'}<div style="border-top:1px solid #94a3b8;padding-top:5px;font-size:10px">Cachet de l’établissement</div></div><div style="text-align:center"><img alt="QR code du reçu" width="112" height="112" src="https://api.qrserver.com/v1/create-qr-code/?size=112x112&data='+encodeURIComponent(window.location.origin+'/verify-receipt/'+(r.documentId||r.receiptNumber))+'"><div style="font-size:9px;color:#64748b">Scanner le QR code</div></div></div><footer class="foot">Document généré par LUMO SCHOOL · Conservez ce reçu comme justificatif de paiement.</footer></main></article><button class="print" onclick="window.print()">Imprimer / Enregistrer en PDF</button></body></html>'
     w.document.open();w.document.write(html);w.document.close();w.focus()
   }
   async function collectPayment(e) {
@@ -1099,7 +1133,7 @@ function SchoolAdminWorkspace({workspace,userEmail,onSignOut,language='fr'}) {
       const receiptNumber='LUMO-'+new Date().getFullYear()+'-'+Date.now().toString(36).toUpperCase()
       const {data:p,error:pe}=await supabase.from('student_payments').insert({school_id:schoolId,student_id:paymentStudent.id,receipt_number:receiptNumber,amount,currency_code:currencyCode,payment_method:paymentForm.payment_method,payment_type:'registration',description:'Règlement des frais d’inscription'}).select('id,receipt_number,amount,currency_code,payment_method,created_at').single()
       if(pe)throw pe
-      setReceipt({schoolName:school.name,studentName:paymentStudent.first_name+' '+paymentStudent.last_name,studentNumber:paymentStudent.student_number,classLabel:paymentStudent.class_label||'Non renseignée',receiptNumber:p.receipt_number,amount:p.amount,fee:Number(paymentStudent.registration_fee||0),remaining:Math.max(0,balance-amount),currencyCode:p.currency_code,paymentMethod:p.payment_method,createdAt:p.created_at})
+      setReceipt({schoolName:school.name,studentName:paymentStudent.first_name+' '+paymentStudent.last_name,studentNumber:paymentStudent.student_number,classLabel:paymentStudent.class_label||'Non renseignée',receiptNumber:p.receipt_number,documentId:p.id,amount:p.amount,fee:Number(paymentStudent.registration_fee||0),remaining:Math.max(0,balance-amount),currencyCode:p.currency_code,paymentMethod:p.payment_method,createdAt:p.created_at})
       setPaymentStudent(null);setPaymentForm({amount:'',payment_method:'cash'})
       setNotice('Versement enregistré. Le reçu est prêt à être imprimé.')
       await loadWorkspace()
@@ -1110,7 +1144,7 @@ function SchoolAdminWorkspace({workspace,userEmail,onSignOut,language='fr'}) {
     const student=students.find(s=>s.id===payment.student_id)
     if(!student){setError('Le dossier de cet élève est introuvable.');return}
     const paidUntil=payments.filter(p=>p.student_id===student.id&&new Date(p.created_at)<=new Date(payment.created_at)).reduce((sum,p)=>sum+Number(p.amount||0),0)
-    printReceipt({schoolName:school.name,studentName:student.first_name+' '+student.last_name,studentNumber:student.student_number,classLabel:student.class_label||'Non renseignée',receiptNumber:payment.receipt_number,amount:payment.amount,fee:Number(student.registration_fee||0),remaining:Math.max(0,Number(student.registration_fee||0)-paidUntil),currencyCode:payment.currency_code,paymentMethod:payment.payment_method,createdAt:payment.created_at})
+    printReceipt({schoolName:school.name,studentName:student.first_name+' '+student.last_name,studentNumber:student.student_number,classLabel:student.class_label||'Non renseignée',receiptNumber:payment.receipt_number,documentId:payment.id,amount:payment.amount,fee:Number(student.registration_fee||0),remaining:Math.max(0,Number(student.registration_fee||0)-paidUntil),currencyCode:payment.currency_code,paymentMethod:payment.payment_method,createdAt:payment.created_at})
   }
 
   function exportStudentsCsv() {
@@ -1327,7 +1361,14 @@ function SchoolAdminWorkspace({workspace,userEmail,onSignOut,language='fr'}) {
           </div>
           <div className="panel"><h3 className="mb-4 font-extrabold">Périodes configurées</h3>{academicPeriods.length?<div className="space-y-2">{academicPeriods.map(p=><div key={p.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-100 p-3"><div><div className="font-bold">{p.name}</div><div className="mt-1 text-xs text-slate-500">{p.period_type==='academic_year'?'Année scolaire':p.period_type==='term'?'Trimestre / semestre':p.period_type==='exam'?'Examens':'Vacances'} · {date(p.starts_on)} – {date(p.ends_on)}</div></div>{p.is_current&&<span className="rounded-full bg-emerald-50 px-3 py-1 text-[10px] font-bold text-emerald-700">Année active</span>}</div>)}</div>:<Empty>Aucune période scolaire configurée.</Empty>}</div>
         </section>}
-        {section==='settings'&&<section className="panel"><h3 className="font-extrabold">Informations de l’établissement</h3><div className="mt-5 grid gap-4 sm:grid-cols-2"><div className="rounded-xl bg-slate-50 p-4"><div className="text-xs text-slate-400">Nom officiel</div><div className="mt-1 font-bold">{school.name}</div></div><div className="rounded-xl bg-slate-50 p-4"><div className="text-xs text-slate-400">Statut</div><div className="mt-1 font-bold">{school.status||'—'}</div></div><div className="rounded-xl bg-slate-50 p-4"><div className="text-xs text-slate-400">Licence valable jusqu’au</div><div className="mt-1 font-bold">{date(school.license_expires_at)}</div></div><div className="rounded-xl bg-slate-50 p-4"><div className="text-xs text-slate-400">Devise principale</div><div className="mt-1 font-bold">{currencyCode}</div></div></div><p className="mt-4 text-xs text-slate-400">Les modifications des informations contractuelles seront réservées aux opérations autorisées par le Fondateur.</p></section>}
+        {section==='settings'&&<section className="space-y-5">
+          <section className="panel"><div className="flex items-center gap-2"><ImagePlus size={19} className="text-violet-600"/><h3 className="font-extrabold">Identité officielle de l’établissement</h3></div><p className="mt-2 text-sm text-slate-500">Ajoutez le logo et le cachet officiels. Ils seront intégrés aux reçus et documents scolaires imprimables.</p>
+            <div className="mt-5 grid gap-5 md:grid-cols-2">
+              <div className="rounded-2xl border border-slate-200 p-4"><div className="text-sm font-bold">Logo de l’école</div><div className="mt-3 flex h-32 items-center justify-center rounded-xl bg-slate-50 p-3">{branding.logoUrl?<img src={branding.logoUrl} alt="Logo de l’établissement" className="max-h-full max-w-full object-contain"/>:<div className="text-xs text-slate-400">Aucun logo importé</div>}</div><label className="primary mt-3 flex cursor-pointer items-center justify-center gap-2"><ImagePlus size={16}/>{brandingBusy==='logo'?'Téléversement…':'Importer le logo'}<input type="file" accept="image/png,image/jpeg,image/webp" className="hidden" disabled={!!brandingBusy} onChange={e=>{uploadSchoolBranding('logo',e.target.files?.[0]);e.target.value=''}}/></label><p className="mt-2 text-[11px] text-slate-400">PNG, JPG ou WebP · 5 Mo maximum.</p></div>
+              <div className="rounded-2xl border border-slate-200 p-4"><div className="text-sm font-bold">Cachet officiel / tampon</div><div className="mt-3 flex h-32 items-center justify-center rounded-xl bg-slate-50 p-3">{branding.stampUrl?<img src={branding.stampUrl} alt="Cachet officiel" className="max-h-full max-w-full object-contain"/>:<div className="text-xs text-slate-400">Aucun cachet importé</div>}</div><label className="primary mt-3 flex cursor-pointer items-center justify-center gap-2"><ImagePlus size={16}/>{brandingBusy==='stamp'?'Téléversement…':'Importer le cachet'}<input type="file" accept="image/png,image/jpeg,image/webp" className="hidden" disabled={!!brandingBusy} onChange={e=>{uploadSchoolBranding('stamp',e.target.files?.[0]);e.target.value=''}}/></label><p className="mt-2 text-[11px] text-slate-400">Privilégiez une image nette avec fond transparent.</p></div>
+            </div>{brandingError&&<div className="mt-3 rounded-xl bg-rose-50 p-3 text-sm text-rose-700">{brandingError}</div>}
+          </section>
+          <section className="panel"><h3 className="font-extrabold">Informations de l’établissement</h3><div className="mt-5 grid gap-4 sm:grid-cols-2"><div className="rounded-xl bg-slate-50 p-4"><div className="text-xs text-slate-400">Nom officiel</div><div className="mt-1 font-bold">{school.name}</div></div><div className="rounded-xl bg-slate-50 p-4"><div className="text-xs text-slate-400">Statut</div><div className="mt-1 font-bold">{school.status||'—'}</div></div><div className="rounded-xl bg-slate-50 p-4"><div className="text-xs text-slate-400">Licence valable jusqu’au</div><div className="mt-1 font-bold">{date(school.license_expires_at)}</div></div><div className="rounded-xl bg-slate-50 p-4"><div className="text-xs text-slate-400">Devise principale</div><div className="mt-1 font-bold">{currencyCode}</div></div></div><p className="mt-4 text-xs text-slate-400">Les modifications des informations contractuelles seront réservées aux opérations autorisées par le Fondateur.</p></section></section>}
         <div className="mt-8 flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-5 text-xs text-slate-400"><span>© 2026 LUMO SCHOOL · {school.name}</span><span>Accès sécurisé · {workspace.role}</span></div>
       </div>
     </main>
