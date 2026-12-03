@@ -92,7 +92,11 @@ export default function App() {
       const {error:joinError}=await supabase.rpc('redeem_school_invitation',{p_code:pendingJoinCode})
       if(!active)return
       if(joinError){setError(joinError.message);redeemingInviteRef.current=false}
-      else{setPendingJoinCode('');window.sessionStorage.removeItem('lumo_pending_invite');setNotice('Votre compte est associé à votre établissement avec le rôle prévu par votre code.');redeemingInviteRef.current=false}
+      else{
+        const {data:membership,error:membershipError}=await supabase.from('school_memberships').select('role,schools(id,name,license_expires_at,status,currency_code)').eq('user_id',session.user.id).eq('is_active',true).limit(1).maybeSingle()
+        if(membershipError){setError(membershipError.message);redeemingInviteRef.current=false;return}
+        setSchoolWorkspace(membership||null);setPendingJoinCode('');window.sessionStorage.removeItem('lumo_pending_invite');setNotice('Votre compte est associé à votre établissement avec le rôle prévu par votre code.');redeemingInviteRef.current=false
+      }
     })()
     return()=>{active=false}
   },[session,pendingJoinCode])
@@ -203,6 +207,9 @@ export default function App() {
         setSession(data.session)
         const {error:joinError}=await supabase.rpc('redeem_school_invitation',{p_code:joinForm.accessCode.trim().toUpperCase()})
         if(joinError)throw joinError
+        const {data:membership,error:membershipError}=await supabase.from('school_memberships').select('role,schools(id,name,license_expires_at,status,currency_code)').eq('user_id',data.session.user.id).eq('is_active',true).limit(1).maybeSingle()
+        if(membershipError)throw membershipError
+        setSchoolWorkspace(membership||null)
         setNotice('Bienvenue ! Ton compte est associé à ton établissement avec le rôle attribué.')
       }
       setJoinForm({fullName:'',email:'',password:'',confirmPassword:'',accessCode:''})
@@ -1093,7 +1100,7 @@ function SchoolAdminWorkspace({workspace,userEmail,onSignOut,language='fr'}) {
             <form onSubmit={createSchoolInvitation} className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
               <Field label="Rôle attribué"><select className="field" value={invitationForm.role} onChange={e=>setInvitationForm({...invitationForm,role:e.target.value,unit_id:'',class_label:'',subject_label:'',student_id:''})}><option value="teacher">Enseignant</option><option value="director">Directeur d’unité</option><option value="deputy_director">Directeur adjoint</option><option value="general_secretary">Secrétaire général</option><option value="accountant">Comptable</option><option value="student">Élève</option><option value="parent">Parent / tuteur</option></select></Field>
               {(invitationForm.role==='director'||invitationForm.role==='deputy_director')&&<Field label="Unité à superviser"><select required className="field" value={invitationForm.unit_id} onChange={e=>setInvitationForm({...invitationForm,unit_id:e.target.value})}><option value="">Choisir une unité</option>{units.filter(u=>u.is_active).map(u=><option key={u.id} value={u.id}>{u.name}</option>)}</select></Field>}
-              {(invitationForm.role==='student'||invitationForm.role==='parent')&&<Field label="Dossier élève à rattacher"><select required className="field" value={invitationForm.student_id} onChange={e=>setInvitationForm({...invitationForm,student_id:e.target.value})}><option value="">Sélectionner un élève</option>{students.filter(st=>!st.profile_id).map(st=><option key={st.id} value={st.id}>{st.first_name} {st.last_name} · {st.class_label||'Sans classe'}</option>)}</select></Field>}{invitationForm.role==='teacher'&&<><Field label="Classe attribuée"><input required list="lumo-class-options" className="field" value={invitationForm.class_label} onChange={e=>setInvitationForm({...invitationForm,class_label:e.target.value})} placeholder="Ex. Terminale A"/></Field><Field label="Matière enseignée"><input required className="field" value={invitationForm.subject_label} onChange={e=>setInvitationForm({...invitationForm,subject_label:e.target.value})} placeholder="Ex. Mathématiques"/></Field></>}
+              {(invitationForm.role==='student'||invitationForm.role==='parent')&&<Field label="Dossier élève à rattacher"><select required className="field" value={invitationForm.student_id} onChange={e=>setInvitationForm({...invitationForm,student_id:e.target.value})}><option value="">Sélectionner un élève</option>{students.filter(st=>invitationForm.role==='student'?!st.profile_id:true).map(st=><option key={st.id} value={st.id}>{st.first_name} {st.last_name} · {st.class_label||'Sans classe'}</option>)}</select></Field>}{invitationForm.role==='teacher'&&<><Field label="Classe attribuée"><input required list="lumo-class-options" className="field" value={invitationForm.class_label} onChange={e=>setInvitationForm({...invitationForm,class_label:e.target.value})} placeholder="Ex. Terminale A"/></Field><Field label="Matière enseignée"><input required className="field" value={invitationForm.subject_label} onChange={e=>setInvitationForm({...invitationForm,subject_label:e.target.value})} placeholder="Ex. Mathématiques"/></Field></>}
               <Field label="Validité du code"><select className="field" value={invitationForm.expires_days} onChange={e=>setInvitationForm({...invitationForm,expires_days:e.target.value})}><option value="1">24 heures</option><option value="7">7 jours</option><option value="14">14 jours</option><option value="30">30 jours</option></select></Field>
               <div className="flex items-end"><button disabled={saving} className="primary w-full"><KeyRound size={16}/>{saving?'Génération…':'Générer le code d’accès'}</button></div>
             </form>
