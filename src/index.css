@@ -108,3 +108,75 @@
 @media(max-width:767px){.lumo-panel{padding:16px}.lumo-donut{width:112px;height:112px}.lumo-donut:before{inset:10px}}
 
 .lumo-students-hero{background:radial-gradient(ellipse at 90% 10%,#75d6a733 0,transparent 32%),linear-gradient(115deg,#123b31 0%,#14543f 56%,#176b53 100%);box-shadow:0 18px 42px #14543f20}
+
+
+/* Responsive system-wide correction — phones, tablets and desktops */
+html{width:100%;max-width:100%;-webkit-text-size-adjust:100%;text-size-adjust:100%}
+body,#root{width:100%;max-width:100%;min-height:100%;overflow-x:clip}
+#root{min-width:320px}
+img,svg,video,canvas{max-width:100%}
+input,select,textarea,button{max-width:100%;min-width:0}
+input,select,textarea{scroll-margin-top:90px}
+.lumo-workspace,.lumo-workspace main,.lumo-workspace main>div{min-width:0;max-width:100%}
+.lumo-workspace main{width:calc(100% - 288px)}
+.lumo-workspace main>*{min-width:0}
+.lumo-workspace .lumo-topbar{min-width:0;flex-wrap:wrap}
+.lumo-workspace .lumo-topbar>div{min-width:0}
+.lumo-workspace .lumo-topbar h1{overflow-wrap:anywhere}
+.lumo-workspace table{max-width:100%;border-collapse:separate;border-spacing:0}
+.lumo-workspace .overflow-x-auto{max-width:100%;overscroll-behavior-inline:contain;-webkit-overflow-scrolling:touch}
+.lumo-workspace .panel,.lumo-workspace .lumo-panel,.lumo-workspace .lumo-progress-panel{min-width:0;max-width:100%}
+.lumo-workspace form{min-width:0;max-width:100%}
+.lumo-workspace form>*{min-width:0}
+.lumo-workspace [class*="grid-cols-"]{min-width:0}
+.lumo-workspace [class*="grid-cols-"]>*{min-width:0}
+.lumo-workspace .lumo-sidebar{flex:0 0 288px}
+.lumo-workspace .lumo-sidebar nav{min-width:0}
+.lumo-workspace .lumo-sidebar button{min-width:0}
+.lumo-workspace .lumo-sidebar button span{overflow-wrap:anywhere}
+.lumo-workspace .fixed.inset-0{max-width:100vw}
+@media(min-width:768px){
+  .lumo-workspace main{width:calc(100% - 288px)}
+  .lumo-workspace .lumo-sidebar{width:288px;min-width:288px;max-width:288px}
+  .lumo-workspace .lumo-topbar{gap:16px}
+}
+@media(max-width:767px){
+  body{font-size:15px}
+  .lumo-workspace{display:block;width:100%;max-width:100%;overflow-x:clip}
+  .lumo-workspace main{width:100%;max-width:100%;min-width:0}
+  .lumo-workspace .lumo-sidebar{position:fixed;inset:0 auto 0 0;width:min(86vw,320px);min-width:0;max-width:320px;height:100dvh;min-height:100dvh;overflow-y:auto;overflow-x:hidden;z-index:60;padding:16px}
+  .lumo-workspace .lumo-topbar{position:sticky;top:0;display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;padding:12px 14px}
+  .lumo-workspace .lumo-topbar>div{max-width:100%}
+  .lumo-workspace .lumo-topbar>div:last-child{flex-wrap:wrap;justify-content:flex-end}
+  .lumo-workspace main>.p-6,.lumo-workspace main>.px-6{padding-left:14px!important;padding-right:14px!important}
+  .lumo-workspace .lumo-hero,.lumo-workspace .lumo-dashboard-hero,.lumo-workspace .lumo-students-hero{padding:20px!important;border-radius:17px}
+  .lumo-workspace .lumo-stat,.lumo-workspace .lumo-panel,.lumo-workspace .lumo-progress-panel,.lumo-workspace .panel{padding:15px;border-radius:16px}
+  .lumo-workspace .lumo-stat>strong{font-size:clamp(22px,7vw,29px);overflow-wrap:anywhere}
+  .lumo-workspace h1{font-size:clamp(18px,5vw,23px);line-height:1.25}
+  .lumo-workspace h2{font-size:clamp(17px,4.7vw,21px);line-height:1.3}
+  .lumo-workspace h3{overflow-wrap:anywhere}
+  .lumo-workspace .lumo-topbar .text-xs{font-size:11px}
+  .lumo-workspace .lumo-topbar select{max-width:112px}
+  .lumo-workspace input,.lumo-workspace select,.lumo-workspace textarea,
+  .auth-card input,.auth-card select,.auth-card textarea,
+  .field{font-size:16px!important}
+  .lumo-workspace button,.lumo-workspace a{touch-action:manipulation}
+  .lumo-workspace .overflow-x-auto{width:100%;overflow-x:auto;overflow-y:hidden}
+  .lumo-workspace table{width:max-content;min-width:100%;font-size:12px}
+  .lumo-workspace th,.lumo-workspace td{padding:10px 9px;white-space:normal;overflow-wrap:anywhere}
+  .lumo-workspace .lumo-action{padding:11px;gap:9px}
+  .lumo-workspace .lumo-action strong{font-size:12px}
+  .lumo-workspace .lumo-action small{font-size:10px;line-height:1.4}
+  .auth-layout{min-height:auto}
+  .auth-shell{min-height:100svh;padding-bottom:24px}
+}
+@media(max-width:380px){
+  .lumo-workspace .lumo-topbar{padding:10px}
+  .lumo-workspace main>.p-6,.lumo-workspace main>.px-6{padding-left:10px!important;padding-right:10px!important}
+  .lumo-workspace .lumo-stat,.lumo-workspace .lumo-panel,.lumo-workspace .lumo-progress-panel,.lumo-workspace .panel{padding:12px}
+  .lumo-workspace .lumo-topbar select{max-width:96px}
+  .auth-card{padding:19px 15px}
+}
+@media(prefers-reduced-motion:reduce){
+  *,*:before,*:after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+}
