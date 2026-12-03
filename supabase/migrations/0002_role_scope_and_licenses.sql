@@ -117,7 +117,7 @@ begin
 end;
 $$;
 
--- Redeem exactly once; the authenticated account becomes this school's director.
+-- Redeem exactly once; the authenticated account becomes this school's establishment administrator.
 create or replace function public.redeem_license(
   p_code text, p_school_name text, p_slug text
 )
@@ -144,7 +144,7 @@ begin
     values(trim(p_school_name),p_slug,'active')
     returning id into v_school;
   insert into public.school_memberships(school_id,user_id,role)
-    values(v_school,v_user,'director');
+    values(v_school,v_user,'school_admin');
 
   update public.license_codes
     set status='assigned', school_id=v_school, assigned_at=now(),
@@ -166,11 +166,11 @@ alter table public.students enable row level security;
 alter table public.parent_student_links enable row level security;
 alter table public.teacher_assignments enable row level security;
 
--- Directors can update their own school's profile, but cannot change its membership roster.
-create policy "school_director_update_own_school"
+-- Establishment administrators can update their own school's profile, but cannot change its membership roster.
+create policy "school_admin_update_own_school"
 on public.schools for update to authenticated
-using (public.has_school_role(id, array['director']::public.school_role[]))
-with check (public.has_school_role(id, array['director']::public.school_role[]));
+using (public.has_school_role(id, array['school_admin']::public.school_role[]))
+with check (public.has_school_role(id, array['school_admin']::public.school_role[]));
 
 create policy "school_members_read_subscription"
 on public.school_subscriptions for select to authenticated
@@ -180,7 +180,7 @@ create policy "role_scoped_student_read"
 on public.students for select to authenticated
 using (
   public.is_platform_admin()
-  or public.has_school_role(school_id, array['director','accountant']::public.school_role[])
+  or public.has_school_role(school_id, array['school_admin','accountant']::public.school_role[])
   or profile_id = (select auth.uid())
   or public.is_parent_of_student(id)
   or (
@@ -193,30 +193,30 @@ using (
     )
   )
 );
-create policy "school_director_manage_students"
+create policy "school_admin_manage_students"
 on public.students for all to authenticated
-using (public.is_platform_admin() or public.has_school_role(school_id, array['director']::public.school_role[]))
-with check (public.is_platform_admin() or public.has_school_role(school_id, array['director']::public.school_role[]));
+using (public.is_platform_admin() or public.has_school_role(school_id, array['school_admin']::public.school_role[]))
+with check (public.is_platform_admin() or public.has_school_role(school_id, array['school_admin']::public.school_role[]));
 
 create policy "parent_read_linked_students"
 on public.parent_student_links for select to authenticated
 using (parent_user_id = (select auth.uid()) or public.is_platform_admin()
-  or public.has_school_role(school_id, array['director']::public.school_role[]));
-create policy "director_manage_parent_links"
+  or public.has_school_role(school_id, array['school_admin']::public.school_role[]));
+create policy "school_admin_manage_parent_links"
 on public.parent_student_links for all to authenticated
-using (public.is_platform_admin() or public.has_school_role(school_id, array['director']::public.school_role[]))
-with check (public.is_platform_admin() or public.has_school_role(school_id, array['director']::public.school_role[]));
+using (public.is_platform_admin() or public.has_school_role(school_id, array['school_admin']::public.school_role[]))
+with check (public.is_platform_admin() or public.has_school_role(school_id, array['school_admin']::public.school_role[]));
 
 create policy "school_members_read_teacher_assignments"
 on public.teacher_assignments for select to authenticated
 using (public.is_platform_admin()
-  or public.has_school_role(school_id, array['director']::public.school_role[])
+  or public.has_school_role(school_id, array['school_admin']::public.school_role[])
   or (public.has_school_role(school_id, array['teacher']::public.school_role[])
       and teacher_user_id = (select auth.uid())));
-create policy "director_manage_teacher_assignments"
+create policy "school_admin_manage_teacher_assignments"
 on public.teacher_assignments for all to authenticated
-using (public.is_platform_admin() or public.has_school_role(school_id, array['director']::public.school_role[]))
-with check (public.is_platform_admin() or public.has_school_role(school_id, array['director']::public.school_role[]));
+using (public.is_platform_admin() or public.has_school_role(school_id, array['school_admin']::public.school_role[]))
+with check (public.is_platform_admin() or public.has_school_role(school_id, array['school_admin']::public.school_role[]));
 
 grant select on public.school_subscriptions to authenticated;
 grant select, insert, update, delete on public.students,
