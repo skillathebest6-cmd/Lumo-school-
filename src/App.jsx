@@ -94,7 +94,7 @@ export default function App() {
       if(!active)return
       if(joinError){setError(joinError.message);redeemingInviteRef.current=false}
       else{
-        const {data:membership,error:membershipError}=await supabase.from('school_memberships').select('role,schools(id,name,license_expires_at,status,currency_code)').eq('user_id',session.user.id).eq('is_active',true).limit(1).maybeSingle()
+        const {data:membership,error:membershipError}=await supabase.from('school_memberships').select('role,class_label,schools(id,name,license_expires_at,status,currency_code)').eq('user_id',session.user.id).eq('is_active',true).limit(1).maybeSingle()
         if(membershipError){setError(membershipError.message);redeemingInviteRef.current=false;return}
         setSchoolWorkspace(membership||null);setPendingJoinCode('');window.sessionStorage.removeItem('lumo_pending_invite');setNotice('Votre compte est associé à votre établissement avec le rôle prévu par votre code.');redeemingInviteRef.current=false
       }
@@ -107,7 +107,7 @@ export default function App() {
     let alive = true
     setSchoolWorkspaceLoading(true)
     supabase.from('school_memberships')
-      .select('role,schools(id,name,license_expires_at,status,currency_code)')
+      .select('role,class_label,schools(id,name,license_expires_at,status,currency_code)')
       .eq('user_id', session.user.id)
       .eq('is_active', true)
       .limit(1)
@@ -179,7 +179,7 @@ export default function App() {
           const { error: currencyError } = await supabase.from('schools').update({ currency_code: signUp.currency_code }).eq('id', schoolId)
           if (currencyError) throw currencyError
         }
-        const { data: membership, error: membershipError } = await supabase.from('school_memberships').select('role,schools(id,name,license_expires_at,status,currency_code)').eq('user_id', data.session.user.id).eq('is_active', true).limit(1).maybeSingle()
+        const { data: membership, error: membershipError } = await supabase.from('school_memberships').select('role,class_label,schools(id,name,license_expires_at,status,currency_code)').eq('user_id', data.session.user.id).eq('is_active', true).limit(1).maybeSingle()
         if (membershipError) throw membershipError
         setSchoolWorkspace(membership || null)
         setNotice('Félicitations ! Votre école « ' + signUp.schoolName.trim() + ' » est créée et activée. Votre espace scolaire est prêt.')
@@ -205,7 +205,7 @@ export default function App() {
         setSession(loginData.session)
         const {error:redeemError}=await supabase.rpc('redeem_school_invitation',{p_code:joinForm.accessCode.trim().toUpperCase()})
         if(redeemError)throw redeemError
-        const {data:membership,error:membershipError}=await supabase.from('school_memberships').select('role,schools(id,name,license_expires_at,status,currency_code)').eq('user_id',loginData.user.id).eq('is_active',true).limit(1).maybeSingle()
+        const {data:membership,error:membershipError}=await supabase.from('school_memberships').select('role,class_label,schools(id,name,license_expires_at,status,currency_code)').eq('user_id',loginData.user.id).eq('is_active',true).limit(1).maybeSingle()
         if(membershipError)throw membershipError
         setSchoolWorkspace(membership||null)
         setNotice('Compte connecté et rattaché à l’établissement avec le rôle attribué.')
@@ -218,7 +218,7 @@ export default function App() {
         setSession(data.session)
         const {error:joinError}=await supabase.rpc('redeem_school_invitation',{p_code:joinForm.accessCode.trim().toUpperCase()})
         if(joinError)throw joinError
-        const {data:membership,error:membershipError}=await supabase.from('school_memberships').select('role,schools(id,name,license_expires_at,status,currency_code)').eq('user_id',data.session.user.id).eq('is_active',true).limit(1).maybeSingle()
+        const {data:membership,error:membershipError}=await supabase.from('school_memberships').select('role,class_label,schools(id,name,license_expires_at,status,currency_code)').eq('user_id',data.session.user.id).eq('is_active',true).limit(1).maybeSingle()
         if(membershipError)throw membershipError
         setSchoolWorkspace(membership||null)
         setNotice('Bienvenue ! Ton compte est associé à ton établissement avec le rôle attribué.')
@@ -244,7 +244,7 @@ export default function App() {
       if (redeemError) throw redeemError
       setActivationForm({ schoolName: '', licenseCode: '' })
       const { data: membership } = await supabase.from('school_memberships')
-        .select('role,schools(id,name,license_expires_at,status)')
+        .select('role,class_label,schools(id,name,license_expires_at,status)')
         .eq('user_id', session.user.id).eq('is_active', true).limit(1).maybeSingle()
       setSchoolWorkspace(membership || null)
       setNotice('Votre établissement est maintenant activé.')
