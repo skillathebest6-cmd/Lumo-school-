@@ -507,7 +507,7 @@ function SchoolAdminWorkspace({workspace,userEmail,onSignOut,language='fr'}) {
     const rows=filteredStudents.map(s=>[s.student_number,s.first_name,s.last_name,s.class_label,s.date_of_birth,s.status,s.registration_fee,paidForStudent(s.id),balanceForStudent(s)])
     const csv='\uFEFF'+[fields,...rows].map(row=>row.map(safe).join(';')).join('\r\n')
     const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}))
-    const link=document.createElement('a');link.href=url;link.download='registre-eleves-'+new Date().toISOString().slice(0,10)+'.csv';link.click();URL.revokeObjectURL(url)
+    const link=document.createElement('a');link.href=url;link.download='registre-eleves-'+new Date().toISOString().slice(0,10)+'.csv';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000)
   }
 
   async function archiveStudent(student) {
