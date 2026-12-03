@@ -1669,11 +1669,86 @@ const lumoLastMissingMessages = {
   }
 }
 
+const lumoWelcomeMessages = {
+  en: {
+    "Bienvenue": "Welcome",
+    "Bienvenue !": "Welcome!",
+    "Bienvenue dans": "Welcome to",
+    "Bonjour": "Hello",
+    "Bonjour !": "Hello!",
+    "Ravi de vous revoir": "Welcome back",
+    "Chaque école mérite": "Every school deserves",
+    "de voir plus loin.": "to see further.",
+    "Bonjour, votre espace pédagogique": "Hello, your teaching workspace",
+    "Bienvenue dans votre espace": "Welcome to your workspace",
+    "Bienvenue ! Ton compte est associé à ton établissement avec le rôle attribué.": "Welcome! Your account is linked to your institution with the assigned role.",
+    "Bonjour ! Je suis Yasmine Kaba, votre assistante IA LUMO SCHOOL. Comment puis-je vous aider aujourd’hui ?": "Hello! I’m Yasmine Kaba, your LUMO SCHOOL AI assistant. How can I help you today?",
+    "Yasmine réfléchit…": "Yasmine is thinking…",
+    "Écrivez à Yasmine…": "Write to Yasmine…",
+    "Connectée à votre espace": "Connected to your workspace",
+    "Ne partagez pas de mots de passe ni de données sensibles.": "Do not share passwords or sensitive information."
+  },
+  es: {
+    "Bienvenue": "Bienvenido",
+    "Bienvenue !": "¡Bienvenido!",
+    "Bienvenue dans": "Bienvenido a",
+    "Bonjour": "Hola",
+    "Bonjour !": "¡Hola!",
+    "Ravi de vous revoir": "Nos alegra verte de nuevo",
+    "Chaque école mérite": "Cada escuela merece",
+    "de voir plus loin.": "mirar más allá.",
+    "Bonjour, votre espace pédagogique": "Hola, tu espacio pedagógico",
+    "Bienvenue dans votre espace": "Bienvenido a tu espacio",
+    "Bienvenue ! Ton compte est associé à ton établissement avec le rôle attribué.": "¡Bienvenido! Tu cuenta está vinculada a tu centro con el rol asignado.",
+    "Bonjour ! Je suis Yasmine Kaba, votre assistante IA LUMO SCHOOL. Comment puis-je vous aider aujourd’hui ?": "¡Hola! Soy Yasmine Kaba, la asistente de IA de LUMO SCHOOL. ¿Cómo puedo ayudarte hoy?",
+    "Yasmine réfléchit…": "Yasmine está pensando…",
+    "Écrivez à Yasmine…": "Escribe a Yasmine…",
+    "Connectée à votre espace": "Conectada a tu espacio",
+    "Ne partagez pas de mots de passe ni de données sensibles.": "No compartas contraseñas ni datos sensibles."
+  },
+  pt: {
+    "Bienvenue": "Bem-vindo",
+    "Bienvenue !": "Bem-vindo!",
+    "Bienvenue dans": "Bem-vindo a",
+    "Bonjour": "Olá",
+    "Bonjour !": "Olá!",
+    "Ravi de vous revoir": "Que bom ter você de volta",
+    "Chaque école mérite": "Toda escola merece",
+    "de voir plus loin.": "ir mais longe.",
+    "Bonjour, votre espace pédagogique": "Olá, seu espaço pedagógico",
+    "Bienvenue dans votre espace": "Bem-vindo ao seu espaço",
+    "Bienvenue ! Ton compte est associé à ton établissement avec le rôle attribué.": "Bem-vindo! Sua conta está vinculada à sua instituição com a função atribuída.",
+    "Bonjour ! Je suis Yasmine Kaba, votre assistante IA LUMO SCHOOL. Comment puis-je vous aider aujourd’hui ?": "Olá! Sou Yasmine Kaba, a assistente de IA da LUMO SCHOOL. Como posso ajudar você hoje?",
+    "Yasmine réfléchit…": "Yasmine está pensando…",
+    "Écrivez à Yasmine…": "Escreva para Yasmine…",
+    "Connectée à votre espace": "Conectada ao seu espaço",
+    "Ne partagez pas de mots de passe ni de données sensibles.": "Não compartilhe senhas nem dados confidenciais."
+  },
+  ar: {
+    "Bienvenue": "مرحبًا",
+    "Bienvenue !": "مرحبًا!",
+    "Bienvenue dans": "مرحبًا بك في",
+    "Bonjour": "مرحبًا",
+    "Bonjour !": "مرحبًا!",
+    "Ravi de vous revoir": "سعداء بعودتك",
+    "Chaque école mérite": "كل مدرسة تستحق",
+    "de voir plus loin.": "أن تتطلع إلى آفاق أوسع.",
+    "Bonjour, votre espace pédagogique": "مرحبًا بك في مساحتك التعليمية",
+    "Bienvenue dans votre espace": "مرحبًا بك في مساحتك",
+    "Bienvenue ! Ton compte est associé à ton établissement avec le rôle attribué.": "مرحبًا! تم ربط حسابك بمؤسستك مع الدور المحدد لك.",
+    "Bonjour ! Je suis Yasmine Kaba, votre assistante IA LUMO SCHOOL. Comment puis-je vous aider aujourd’hui ?": "مرحبًا! أنا ياسمين كابا، مساعدتك الذكية في LUMO SCHOOL. كيف يمكنني مساعدتك اليوم؟",
+    "Yasmine réfléchit…": "ياسمين تفكر…",
+    "Écrivez à Yasmine…": "اكتب إلى ياسمين…",
+    "Connectée à votre espace": "متصلة بمساحتك",
+    "Ne partagez pas de mots de passe ni de données sensibles.": "لا تشارك كلمات المرور أو البيانات الحساسة."
+  }
+}
+
 export const lumoLanguages = [{code:'fr',label:'Français'},{code:'en',label:'English'},{code:'ar',label:'العربية'},{code:'es',label:'Español'},{code:'pt',label:'Português'}]
 export function translateLumoText(value, language) {
   if (!value || language === 'fr' || !lumoMessages[language]) return value
   const source = String(value)
-  const dictionary = { ...lumoMessages[language], ...(lumoExtendedMessages[language] || {}), ...(lumoAuditMessages[language] || {}), ...(lumoFinalAuditMessages[language] || {}), ...(lumoLastMissingMessages[language] || {}) }
+  const dictionary = { ...lumoMessages[language], ...(lumoExtendedMessages[language] || {}), ...(lumoAuditMessages[language] || {}), ...(lumoFinalAuditMessages[language] || {}), ...(lumoLastMissingMessages[language] || {}), ...(lumoWelcomeMessages[language] || {}) }
   if (dictionary[source]) return dictionary[source]
   const trimmed = source.trim()
   if (dictionary[trimmed]) return source.replace(trimmed, dictionary[trimmed])
