@@ -100,27 +100,39 @@ export default function App() {
       const nodes=[]
       while(walker.nextNode()) nodes.push(walker.currentNode)
       nodes.forEach(node=>{
-        if(!originalText.has(node)) originalText.set(node,node.nodeValue)
-        const source=originalText.get(node)
-        const translated=translateLumoText(source,lang)
-        if(node.nodeValue!==translated) node.nodeValue=translated
+        const current=node.nodeValue||''
+        let saved=originalText.get(node)
+        if(!saved){
+          saved={source:current,lastTranslated:null}
+          originalText.set(node,saved)
+        }else if(current!==saved.lastTranslated){
+          // React may reuse a text node for a different message. Keep that new source
+          // instead of translating the stale text captured on the first render.
+          saved.source=current
+        }
+        const translated=translateLumoText(saved.source,lang)
+        saved.lastTranslated=translated
+        if(current!==translated) node.nodeValue=translated
       })
       document.querySelectorAll('[placeholder],[title],[aria-label]').forEach(el=>{
         let saved=originalAttributes.get(el)
         if(!saved){saved={};originalAttributes.set(el,saved)}
         ;['placeholder','title','aria-label'].forEach(attr=>{
-          const value=el.getAttribute(attr)
-          if(value!==null){
-            if(saved[attr]===undefined) saved[attr]=value
-            const translated=translateLumoText(saved[attr],lang)
-            if(value!==translated)el.setAttribute(attr,translated)
+          const current=el.getAttribute(attr)
+          if(current!==null){
+            let record=saved[attr]
+            if(!record){record={source:current,lastTranslated:null};saved[attr]=record}
+            else if(current!==record.lastTranslated) record.source=current
+            const translated=translateLumoText(record.source,lang)
+            record.lastTranslated=translated
+            if(current!==translated)el.setAttribute(attr,translated)
           }
         })
       })
     }
     applyLanguage()
     const observer=new MutationObserver(()=>applyLanguage())
-    observer.observe(document.body,{childList:true,subtree:true,characterData:true})
+    observer.observe(document.body,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:['placeholder','title','aria-label']})
     return()=>observer.disconnect()
   },[lang])
 
