@@ -1051,7 +1051,7 @@ function SchoolAdminWorkspace({workspace,userEmail,onSignOut,language='fr'}) {
       <div className="mt-7 space-y-6">
         {menuGroups.map(group=><div key={group.title}>
           <div className="mb-2 px-3 text-[9px] font-black uppercase tracking-[.2em] text-slate-500">{group.title}</div>
-          <nav aria-label={group.title} className="space-y-1">{group.items.filter(Boolean).map(item=><button key={item.id} type="button" onClick={()=>{if(item.classLabel){setSection('students');setSelectedClass(item.classLabel)}else{setSection(item.id);if(item.id==='students')setSelectedClass('all')}setMobileNav(false)}} className={`lumo-nav-item w-full min-w-0 flex-nowrap ${section===item.id?'lumo-nav-active':''}`}><item.icon size={17} className="shrink-0"/><span className="min-w-0 flex-1 whitespace-nowrap text-left leading-5">{item.label}</span>{section===item.id&&<span className="ml-auto h-1.5 w-1.5 rounded-full bg-current"/>}</button>)}</nav>
+          <nav aria-label={group.title} className="space-y-1">{group.items.filter(Boolean).map(item=><button key={item.id} type="button" onClick={()=>{if(item.classLabel){setSection('students');setSelectedClass(item.classLabel)}else{setSection(item.id);if(item.id==='students')setSelectedClass('all')}setMobileNav(false)}} className={`lumo-nav-item w-full min-w-0 flex-nowrap ${section===item.id||(item.classLabel&&section==='students'&&selectedClass===item.classLabel)?'lumo-nav-active':''}`}><item.icon size={17} className="shrink-0"/><span className="min-w-0 flex-1 whitespace-nowrap text-left leading-5">{item.label}</span>{section===item.id&&<span className="ml-auto h-1.5 w-1.5 rounded-full bg-current"/>}</button>)}</nav>
         </div>)}
       </div>
       <div className="mt-auto pt-7">
