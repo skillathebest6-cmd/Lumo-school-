@@ -61,6 +61,7 @@ export default function App() {
   const [booting, setBooting] = useState(true)
   const [page, setPage] = useState('overview')
   const [lang, setLang] = useState(()=>{try{return localStorage.getItem('lumo_language')||'fr'}catch{return 'fr'}})
+  const languageOriginals=useRef({text:new WeakMap(),attributes:new WeakMap()})
   const [mobileNav, setMobileNav] = useState(false)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
@@ -90,8 +91,8 @@ export default function App() {
   useEffect(()=>{try{localStorage.setItem('lumo_language',lang)}catch{}},[lang])
   useEffect(()=>{
     if(typeof document==='undefined') return
-    const originalText=new WeakMap()
-    const originalAttributes=new WeakMap()
+    const originalText=languageOriginals.current.text
+    const originalAttributes=languageOriginals.current.attributes
     const applyLanguage=()=>{
       document.documentElement.lang=lang
       document.documentElement.dir=lang==='ar'?'rtl':'ltr'
