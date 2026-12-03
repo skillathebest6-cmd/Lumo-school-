@@ -443,6 +443,102 @@ function SchoolTable({rows}) { return rows.length?<div className="overflow-x-aut
 function LicenseTable({rows,schoolName}) { return rows.length?<div className="overflow-x-auto"><table className="w-full min-w-[560px] text-left text-sm"><thead><tr className="border-b text-[11px] uppercase tracking-wide text-slate-400"><th className="px-3 py-3">Durée</th><th className="px-3 py-3">Établissement</th><th className="px-3 py-3">Statut</th><th className="px-3 py-3">Créé le</th><th className="px-3 py-3">Expiration</th></tr></thead><tbody>{rows.map(x=><tr key={x.id} className="border-b border-slate-100 last:border-0"><td className="px-3 py-4 font-bold">{x.duration_months} mois</td><td className="px-3 py-4 text-xs">{schoolName(x.school_id)}</td><td className="px-3 py-4 text-xs">{x.status}</td><td className="px-3 py-4 text-xs text-slate-500">{date(x.created_at)}</td><td className="px-3 py-4 text-xs text-slate-500">{date(x.expires_at)}</td></tr>)}</tbody></table></div>:<Empty>Aucune licence générée pour le moment.</Empty> }
 
 
+function TeacherWorkspace({workspace,userEmail,onSignOut,language='fr'}) {
+  const school=workspace.schools||{}
+  const [userId,setUserId]=useState('')
+  const [assignments,setAssignments]=useState([])
+  const [students,setStudents]=useState([])
+  const [grades,setGrades]=useState([])
+  const [attendance,setAttendance]=useState([])
+  const [homework,setHomework]=useState([])
+  const [classFilter,setClassFilter]=useState('all')
+  const [gradeForm,setGradeForm]=useState({student_id:'',assessment_name:'Devoir',score:'',max_score:'20',assessment_date:new Date().toISOString().slice(0,10),remarks:''})
+  const [homeworkForm,setHomeworkForm]=useState({class_label:'',subject_label:'',title:'',instructions:'',due_date:''})
+  const [busy,setBusy]=useState(false)
+  const [error,setError]=useState('')
+  const [notice,setNotice]=useState('')
+  const [activeTab,setActiveTab]=useState('overview')
+  const classes=[...new Set(assignments.map(a=>a.class_label))].sort((a,b)=>a.localeCompare(b,'fr'))
+  const visibleStudents=students.filter(s=>classFilter==='all'||s.class_label===classFilter)
+  const subjects=[...new Set(assignments.map(a=>a.subject_label))]
+  const load=useCallback(async()=>{
+    setError('')
+    try{
+      const {data:userData,error:userError}=await supabase.auth.getUser()
+      if(userError)throw userError
+      const id=userData.user?.id
+      if(!id)throw new Error('Session utilisateur introuvable.')
+      setUserId(id)
+      const [a,st,g,at,h]=await Promise.all([
+        supabase.from('teacher_assignments').select('id,class_label,subject_label').eq('school_id',school.id).eq('teacher_user_id',id),
+        supabase.from('students').select('id,student_number,first_name,last_name,class_label,status').eq('school_id',school.id).eq('status','active').order('last_name'),
+        supabase.from('student_assessments').select('id,student_id,subject,assessment_name,score,max_score,assessment_date').eq('school_id',school.id).order('assessment_date',{ascending:false}).limit(300),
+        supabase.from('student_attendance').select('id,student_id,attendance_date,status').eq('school_id',school.id).order('attendance_date',{ascending:false}).limit(500),
+        supabase.from('school_homework').select('id,class_label,subject_label,title,instructions,due_date,created_at').eq('school_id',school.id).order('created_at',{ascending:false}).limit(100)
+      ])
+      for(const result of [a,st,g,at,h])if(result.error)throw result.error
+      setAssignments(a.data||[]);setStudents(st.data||[]);setGrades(g.data||[]);setAttendance(at.data||[]);setHomework(h.data||[])
+      if(a.data?.length&&!homeworkForm.class_label)setHomeworkForm(v=>({...v,class_label:a.data[0].class_label,subject_label:a.data[0].subject_label}))
+    }catch(err){setError(err.message||'Chargement impossible.')}
+  },[school.id])
+  useEffect(()=>{load()},[load])
+  async function saveGrade(e){
+    e.preventDefault();setError('');setNotice('')
+    const score=Number(gradeForm.score),max=Number(gradeForm.max_score)
+    if(!gradeForm.student_id||!gradeForm.assessment_name.trim()||!Number.isFinite(score)||!Number.isFinite(max)||max<=0||score<0||score>max){setError('Vérifie l’élève, le nom de l’évaluation et la note.');return}
+    const student=students.find(s=>s.id===gradeForm.student_id)
+    const assignment=assignments.find(a=>a.class_label===student?.class_label)
+    if(!student||!assignment){setError('Cet élève ne fait pas partie de tes classes attribuées.');return}
+    setBusy(true)
+    try{
+      const {error:e}=await supabase.from('student_assessments').insert({school_id:school.id,student_id:student.id,subject:assignment.subject_label,assessment_name:gradeForm.assessment_name.trim(),score,max_score:max,assessment_date:gradeForm.assessment_date,remarks:gradeForm.remarks.trim()||null,created_by:userId})
+      if(e)throw e
+      setNotice('Note enregistrée dans le dossier de l’élève.')
+      setGradeForm(v=>({...v,score:'',remarks:''}))
+      await load()
+    }catch(err){setError(err.message||'Impossible d’enregistrer la note.')}finally{setBusy(false)}
+  }
+  async function markAttendance(student,status){
+    setError('');setNotice('')
+    setBusy(true)
+    try{
+      const today=new Date().toISOString().slice(0,10)
+      const {error:e}=await supabase.from('student_attendance').upsert({school_id:school.id,student_id:student.id,attendance_date:today,status,recorded_by:userId,reason:null},{onConflict:'student_id,attendance_date'})
+      if(e)throw e
+      setNotice('Présence de '+student.first_name+' '+student.last_name+' enregistrée.')
+      await load()
+    }catch(err){setError(err.message||'Pointage impossible.')}finally{setBusy(false)}
+  }
+  async function saveHomework(e){
+    e.preventDefault();setError('');setNotice('')
+    if(!homeworkForm.class_label||!homeworkForm.subject_label||!homeworkForm.title.trim()){setError('Classe, matière et titre sont obligatoires.');return}
+    setBusy(true)
+    try{
+      const {error:e}=await supabase.from('school_homework').insert({school_id:school.id,class_label:homeworkForm.class_label,subject_label:homeworkForm.subject_label,title:homeworkForm.title.trim(),instructions:homeworkForm.instructions.trim()||null,due_date:homeworkForm.due_date||null,created_by:userId})
+      if(e)throw e
+      setNotice('Devoir publié pour la classe et la matière attribuées.')
+      setHomeworkForm(v=>({...v,title:'',instructions:'',due_date:''}))
+      await load()
+    }catch(err){setError(err.message||'Publication impossible.')}finally{setBusy(false)}
+  }
+  const today=new Date().toISOString().slice(0,10)
+  const todayRecords=attendance.filter(a=>a.attendance_date===today)
+  const present=todayRecords.filter(a=>a.status==='present').length
+  const absent=todayRecords.filter(a=>a.status==='absent').length
+  return <div className="min-h-screen bg-[#f4f6fb] text-slate-900" dir={language==='ar'?'rtl':'ltr'}>
+    <header className="sticky top-0 z-20 flex items-center justify-between border-b border-slate-200 bg-white/90 px-4 py-3 backdrop-blur md:px-8"><div><div className="text-[10px] font-bold uppercase tracking-widest text-violet-600">LUMO SCHOOL · ESPACE ENSEIGNANT</div><h1 className="text-lg font-black">{school.name}</h1></div><div className="flex items-center gap-3"><span className="hidden text-xs text-slate-500 sm:block">{userEmail}</span><button onClick={onSignOut} className="secondary"><LogOut size={15}/> Déconnexion</button></div></header>
+    <main className="mx-auto max-w-7xl p-4 md:p-8"><div className="lumo-dashboard-hero rounded-3xl p-6 text-white"><div className="text-xs font-bold uppercase tracking-widest text-violet-200">Teacher workspace</div><h2 className="mt-2 text-2xl font-black">Bonjour, votre espace pédagogique</h2><p className="mt-2 text-sm text-slate-300">Gérez uniquement les classes et matières qui vous ont été attribuées.</p><div className="mt-5 flex flex-wrap gap-2">{assignments.map(a=><span key={a.id} className="rounded-full border border-white/20 bg-white/10 px-3 py-2 text-xs font-bold">{a.class_label} · {a.subject_label}</span>)}</div></div>
+      {error&&<div className="mt-4 rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">{error}</div>}{notice&&<div className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-700">{notice}</div>}
+      <div className="mt-5 grid gap-3 sm:grid-cols-3"><div className="lumo-panel"><div className="text-xs text-slate-500">Mes élèves</div><strong className="mt-2 block text-3xl font-black">{students.length}</strong></div><div className="lumo-panel"><div className="text-xs text-slate-500">Présents aujourd’hui</div><strong className="mt-2 block text-3xl font-black text-emerald-600">{present}</strong></div><div className="lumo-panel"><div className="text-xs text-slate-500">Absents aujourd’hui</div><strong className="mt-2 block text-3xl font-black text-rose-600">{absent}</strong></div></div>
+      <div className="mt-5 flex flex-wrap gap-2">{[['overview','Mes classes'],['grades','Saisir les notes'],['attendance','Présences'],['homework','Devoirs']].map(([id,label])=><button key={id} onClick={()=>setActiveTab(id)} className={'rounded-xl px-4 py-2.5 text-xs font-bold '+(activeTab===id?'bg-violet-700 text-white':'border border-slate-200 bg-white text-slate-600')}>{label}</button>)}</div>
+      {activeTab==='overview'&&<section className="lumo-panel mt-4"><h3 className="font-black">Élèves de mes classes</h3><div className="mt-3 flex flex-wrap gap-2"><button onClick={()=>setClassFilter('all')} className={'rounded-full px-3 py-2 text-xs font-bold '+(classFilter==='all'?'bg-violet-700 text-white':'bg-slate-100')}>Toutes</button>{classes.map(c=><button key={c} onClick={()=>setClassFilter(c)} className={'rounded-full px-3 py-2 text-xs font-bold '+(classFilter===c?'bg-violet-700 text-white':'bg-slate-100')}>{c}</button>)}</div><div className="mt-4 divide-y divide-slate-100">{visibleStudents.map(st=><div key={st.id} className="flex items-center justify-between gap-3 py-3"><div><div className="font-bold">{st.first_name} {st.last_name}</div><div className="text-xs text-slate-500">{st.student_number} · {st.class_label}</div></div><span className="rounded-full bg-emerald-50 px-2.5 py-1 text-[10px] font-bold text-emerald-700">Actif</span></div>)}{!visibleStudents.length&&<p className="py-6 text-center text-sm text-slate-400">Aucun élève dans les classes attribuées.</p>}</div></section>}
+      {activeTab==='grades'&&<section className="lumo-panel mt-4"><h3 className="font-black">Saisie des notes</h3><form onSubmit={saveGrade} className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3"><Field label="Élève"><select required className="field" value={gradeForm.student_id} onChange={e=>setGradeForm({...gradeForm,student_id:e.target.value})}><option value="">Choisir un élève</option>{students.map(st=><option key={st.id} value={st.id}>{st.first_name} {st.last_name} · {st.class_label}</option>)}</select></Field><Field label="Évaluation"><input required className="field" value={gradeForm.assessment_name} onChange={e=>setGradeForm({...gradeForm,assessment_name:e.target.value})}/></Field><Field label="Note obtenue"><input required type="number" min="0" step="0.25" className="field" value={gradeForm.score} onChange={e=>setGradeForm({...gradeForm,score:e.target.value})}/></Field><Field label="Barème"><input required type="number" min="1" step="0.25" className="field" value={gradeForm.max_score} onChange={e=>setGradeForm({...gradeForm,max_score:e.target.value})}/></Field><Field label="Date"><input required type="date" className="field" value={gradeForm.assessment_date} onChange={e=>setGradeForm({...gradeForm,assessment_date:e.target.value})}/></Field><Field label="Observation"><input className="field" value={gradeForm.remarks} onChange={e=>setGradeForm({...gradeForm,remarks:e.target.value})}/></Field><div className="sm:col-span-2 lg:col-span-3"><button disabled={busy} className="primary">{busy?'Enregistrement…':'Enregistrer la note'}</button></div></form><div className="mt-5 overflow-x-auto"><table className="w-full min-w-[520px] text-left text-sm"><thead><tr className="border-b text-[10px] uppercase text-slate-400"><th className="py-2">Élève</th><th>Matière</th><th>Évaluation</th><th>Note</th><th>Date</th></tr></thead><tbody>{grades.slice(0,40).map(g=><tr key={g.id} className="border-b border-slate-100"><td className="py-3">{students.find(st=>st.id===g.student_id)?.first_name||'Élève'} {students.find(st=>st.id===g.student_id)?.last_name||''}</td><td>{g.subject}</td><td>{g.assessment_name}</td><td className="font-bold">{g.score}/{g.max_score}</td><td className="text-xs text-slate-500">{date(g.assessment_date)}</td></tr>)}</tbody></table></div></section>}
+      {activeTab==='attendance'&&<section className="lumo-panel mt-4"><h3 className="font-black">Appel du jour · {date(today)}</h3><div className="mt-4 divide-y divide-slate-100">{visibleStudents.map(st=>{const record=todayRecords.find(a=>a.student_id===st.id);return <div key={st.id} className="flex flex-wrap items-center justify-between gap-3 py-3"><div><div className="font-bold">{st.first_name} {st.last_name}</div><div className="text-xs text-slate-500">{st.class_label} · {record?.status||'Non pointé'}</div></div><div className="flex gap-2"><button disabled={busy} onClick={()=>markAttendance(st,'present')} className="rounded-lg bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-700">Présent</button><button disabled={busy} onClick={()=>markAttendance(st,'absent')} className="rounded-lg bg-rose-50 px-3 py-2 text-xs font-bold text-rose-700">Absent</button><button disabled={busy} onClick={()=>markAttendance(st,'late')} className="rounded-lg bg-amber-50 px-3 py-2 text-xs font-bold text-amber-700">Retard</button></div></div>})}</div></section>}
+      {activeTab==='homework'&&<section className="lumo-panel mt-4"><h3 className="font-black">Publier un devoir</h3><form onSubmit={saveHomework} className="mt-4 grid gap-3 sm:grid-cols-2"><Field label="Classe"><select className="field" value={homeworkForm.class_label} onChange={e=>{const a=assignments.find(x=>x.class_label===e.target.value);setHomeworkForm({...homeworkForm,class_label:e.target.value,subject_label:a?.subject_label||''})}}>{assignments.map(a=><option key={a.id} value={a.class_label}>{a.class_label}</option>)}</select></Field><Field label="Matière"><select className="field" value={homeworkForm.subject_label} onChange={e=>setHomeworkForm({...homeworkForm,subject_label:e.target.value})}>{assignments.filter(a=>a.class_label===homeworkForm.class_label).map(a=><option key={a.id} value={a.subject_label}>{a.subject_label}</option>)}</select></Field><Field label="Titre du devoir"><input required className="field" value={homeworkForm.title} onChange={e=>setHomeworkForm({...homeworkForm,title:e.target.value})} placeholder="Ex. Exercices chapitre 3"/></Field><Field label="Date limite"><input type="date" className="field" value={homeworkForm.due_date} onChange={e=>setHomeworkForm({...homeworkForm,due_date:e.target.value})}/></Field><div className="sm:col-span-2"><Field label="Consignes"><textarea className="field min-h-24" value={homeworkForm.instructions} onChange={e=>setHomeworkForm({...homeworkForm,instructions:e.target.value})}/></Field></div><div className="sm:col-span-2"><button disabled={busy} className="primary">{busy?'Publication…':'Publier le devoir'}</button></div></form><div className="mt-6 space-y-2">{homework.map(h=><div key={h.id} className="rounded-xl border border-slate-100 p-3"><div className="font-bold">{h.title}</div><div className="mt-1 text-xs text-slate-500">{h.class_label} · {h.subject_label} · À rendre : {date(h.due_date)}</div>{h.instructions&&<p className="mt-2 text-sm text-slate-600">{h.instructions}</p>}</div>)}</div></section>}
+    </main><YasmineChat userRole="teacher" schoolName={school.name} language={language}/>
+  </div>
+}
+
 function SchoolAdminWorkspace({workspace,userEmail,onSignOut,language='fr'}) {
   const school = workspace.schools || {}
   const schoolId = school.id
