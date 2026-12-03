@@ -440,7 +440,7 @@ function SchoolAdminWorkspace({workspace,userEmail,onSignOut,language='fr'}) {
     setSaving(true); let createdId = null
     try {
       const studentNumber = studentForm.student_number.trim() || 'LUMO-' + Date.now().toString().slice(-8)
-      const {data:student,error:insertError} = await supabase.from('students').insert({school_id:schoolId,student_number:studentNumber,first_name:studentForm.first_name.trim(),last_name:studentForm.last_name.trim(),class_label:studentForm.class_label.trim()||null,date_of_birth:studentForm.date_of_birth||null,status:'active'}).select('id,student_number,first_name,last_name,class_label').single()
+      const {data:student,error:insertError} = await supabase.from('students').insert({school_id:schoolId,student_number:studentNumber,first_name:studentForm.first_name.trim(),last_name:studentForm.last_name.trim(),class_label:studentForm.class_label.trim()||null,date_of_birth:studentForm.date_of_birth||null,registration_fee:fee,status:'active'}).select('id,student_number,first_name,last_name,class_label').single()
       if (insertError) throw insertError
       createdId = student.id
       if (paid > 0) {
