@@ -55,3 +55,16 @@
 .lumo-info{border:1px solid #e8edf3;border-radius:15px;background:#f9fbfd;padding:16px}.lumo-info div{font-size:11px;color:#91a0b1}.lumo-info strong{display:block;margin-top:7px;font-size:14px;color:#17243b}
 .lumo-form-modal{border:1px solid #ffffffaa}.lumo-form-section{display:flex;align-items:center;gap:9px;border-bottom:1px solid #edf1f5;padding-bottom:11px;color:#0b7180;font-size:12px;font-weight:850;letter-spacing:.03em}
 @media(max-width:767px){.lumo-panel{padding:16px;border-radius:17px}.lumo-stat{padding:16px;border-radius:17px}.lumo-stat>strong{font-size:27px}.lumo-sidebar{min-height:100svh;width:100%}}
+
+/* Final dashboard component skin */
+.panel{border:1px solid #e5ebf2;border-radius:21px;background:linear-gradient(145deg,#fff,#fcfdff);padding:22px;box-shadow:0 8px 28px #10213d08}
+.nav-item{border:1px solid transparent;border-radius:13px;padding:12px 13px;transition:all .18s}
+.nav-item:hover{background:#ffffff10;color:#fff}
+.nav-active{background:linear-gradient(100deg,#67e8f9,#a5f3fc);color:#10213d;box-shadow:0 8px 22px #22d3ee22}
+.nav-active:hover{background:#a5f3fc;color:#10213d}
+.primary{background:linear-gradient(105deg,#10213d,#087e8b);box-shadow:0 7px 18px #087e8b22}
+.primary:hover{background:linear-gradient(105deg,#172c4b,#0b91a0)}
+.action-card{border-radius:14px;padding:14px;transition:all .18s}
+.action-card:hover{border-color:#a5eaf0;background:#f3fcfd;transform:translateX(2px)}
+.icon-btn{border-radius:12px;transition:all .18s}
+.metric-card{border:1px solid #e5ebf2;border-radius:20px;background:linear-gradient(145deg,#fff,#fbfdff);padding:20px;box-shadow:0 8px 26px #10213d08}
