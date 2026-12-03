@@ -2,7 +2,7 @@
 -- Apply in Supabase SQL Editor. This migration creates the secure data model only.
 create extension if not exists pgcrypto;
 
-create type public.school_role as enum ('director','teacher','student','parent','accountant');
+create type public.school_role as enum ('school_admin','teacher','student','parent','accountant');
 create type public.school_status as enum ('pending','active','suspended','expired');
 create type public.license_status as enum ('available','assigned','revoked','expired');
 
