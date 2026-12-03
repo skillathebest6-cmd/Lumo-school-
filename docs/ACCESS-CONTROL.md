@@ -19,22 +19,22 @@ Les rôles sont attribués dans `school_memberships`, école par école. Une per
 
 ## Parcours d'accès
 
-1. Le Super Admin se connecte avec un compte authentifié puis est ajouté manuellement à `platform_admins` par l'administrateur de la base.
+1. Le Super Admin se connecte avec son compte. Son rôle plateforme doit être défini par un administrateur de confiance dans `auth.users.app_metadata` (`platform_role: super_admin`); aucun utilisateur ne peut se l'attribuer depuis son profil.
 2. Le Super Admin génère un code de 3, 6 ou 9 mois via la fonction sécurisée `issue_license_code`. Le code en clair n'est retourné qu'une fois; seul son hash est conservé.
 3. Le responsable crée un compte puis soumet le code, le nom et le slug de son école via `redeem_license`. Le code est verrouillé et consommé une seule fois; le compte devient Directeur de cette école.
 4. Après connexion, l'application charge les adhésions du compte et n'affiche que les espaces autorisés.
-5. Les invitations aux autres rôles doivent être émises par le Directeur; un utilisateur ne peut pas s'attribuer lui-même un rôle.
+5. Les rôles des membres sont stockés par école dans `school_memberships`. L'écran d'invitation et l'attribution contrôlée des rôles sont encore à développer; aucun formulaire public ne doit permettre de choisir son propre rôle.
 
 ## État de cette livraison
 
-Ces migrations posent le socle des profils, écoles, adhésions, rôles, licences, abonnements, liens parents-élèves et affectations enseignants. Les politiques RLS sont actives; les enseignants ne peuvent lire que les élèves des classes qui leur sont affectées. Les modules métier (notes, présence, paiements scolaires, messagerie, etc.), les invitations contrôlées, l'interface d'administration et les tests de sécurité restent à construire.
+Ces migrations posent le socle des profils, écoles, adhésions, rôles, licences, abonnements, liens parents-élèves et affectations enseignants. Les politiques RLS sont actives; les enseignants ne peuvent lire que les élèves des classes qui leur sont affectées. Les modules métier (notes, présence, paiements scolaires, messagerie, etc.), les invitations contrôlées, les interfaces de connexion/administration et les tests de sécurité restent à construire.
 
 ## Installation Supabase
 
 1. Dans Supabase, ouvrir **SQL Editor** puis **New query**.
-2. Exécuter dans l'ordre `supabase/migrations/001_platform_foundation.sql`, puis `supabase/migrations/002_teacher_scope.sql`.
+2. Exécuter dans l'ordre `supabase/migrations/0001_platform_foundation.sql`, puis `supabase/migrations/0002_role_scope_and_licenses.sql`.
 3. Créer ton compte propriétaire dans Authentication.
-4. Dans SQL Editor, exécuter la requête de bootstrap commentée à la fin de la migration en remplaçant l'UUID par celui de ton compte.
+4. Faire définir `app_metadata.platform_role = super_admin` pour ton utilisateur par un processus administrateur de confiance. Ne pas modifier `user_metadata` pour ce rôle.
 5. Ne jamais mettre la clé `service_role` dans le navigateur ni dans GitHub.
 
 ## Variables d'environnement
