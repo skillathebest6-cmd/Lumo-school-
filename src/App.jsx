@@ -39,6 +39,7 @@ export default function App() {
   const [signUp, setSignUp] = useState({ fullName: '', email: '', password: '', confirmPassword: '', schoolName: '', licenseCode: '' })
   const [schoolWorkspace, setSchoolWorkspace] = useState(null)
   const [schoolWorkspaceLoading, setSchoolWorkspaceLoading] = useState(false)
+  const [activationForm, setActivationForm] = useState({ schoolName: '', licenseCode: '' })
 
   const platformRole = session?.user?.app_metadata?.platform_role
   const isFounder = platformRole === 'founder' || platformRole === 'super_admin'
@@ -158,6 +159,30 @@ export default function App() {
       setError(e2.message || 'Impossible de créer et activer l’établissement.')
     } finally { setLoading(false) }
   }
+  async function activateExistingSchool(e) {
+    e.preventDefault(); setError(''); setNotice('')
+    if (activationForm.schoolName.trim().length < 2 || !activationForm.licenseCode.trim()) {
+      setError('Renseigne le nom de l’école et le code de licence.'); return
+    }
+    setLoading(true)
+    try {
+      const slug = activationForm.schoolName.trim().toLowerCase().normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
+      const { error: redeemError } = await supabase.rpc('redeem_license', {
+        p_code: activationForm.licenseCode.trim(),
+        p_school_name: activationForm.schoolName.trim(),
+        p_slug: slug
+      })
+      if (redeemError) throw redeemError
+      setActivationForm({ schoolName: '', licenseCode: '' })
+      const { data: membership } = await supabase.from('school_memberships')
+        .select('role,schools(name,license_expires_at,status)')
+        .eq('user_id', session.user.id).eq('is_active', true).limit(1).maybeSingle()
+      setSchoolWorkspace(membership || null)
+      setNotice('Votre établissement est maintenant activé.')
+    } catch (e) { setError(e.message || 'Activation impossible.') }
+    finally { setLoading(false) }
+  }
+
   async function handleSignOut() { await supabase.auth.signOut(); setSchools([]); setLicenses([]); setUnits([]); setAuditLogs([]); setPlatformAdmins([]) }
 
   async function createSchool(e) {
@@ -266,7 +291,12 @@ export default function App() {
     </> : <>
       <div className="mt-7 flex h-14 w-14 items-center justify-center rounded-2xl bg-amber-50 text-amber-600"><ShieldCheck size={28}/></div>
       <h1 className="mt-5 text-2xl font-black">Aucun établissement associé</h1>
-      <p className="mt-2 text-sm text-slate-500">Le compte <strong>{userEmail}</strong> n’est pas encore associé à une école active. Déconnectez-vous puis utilisez « Créer mon école » avec un code de licence valide, ou contactez le Fondateur si votre code a déjà été utilisé.</p>
+      <p className="mt-2 text-sm text-slate-500">Le compte <strong>{userEmail}</strong> n’est pas encore associé à une école active. Tu peux terminer l’activation ici avec le code reçu du Fondateur.</p>
+      <form onSubmit={activateExistingSchool} className="mt-5 space-y-3 text-left">
+        <Field label="Nom de l’établissement"><input required minLength={2} className="field" value={activationForm.schoolName} onChange={e=>setActivationForm({...activationForm,schoolName:e.target.value})} placeholder="Nom officiel de l’école"/></Field>
+        <Field label="Code de licence"><input required className="field uppercase tracking-wider" value={activationForm.licenseCode} onChange={e=>setActivationForm({...activationForm,licenseCode:e.target.value.toUpperCase()})} placeholder="Code fourni par LUMO SCHOOL"/></Field>
+        <button disabled={loading} className="primary w-full">{loading?'Activation…':'Activer mon école'}</button>
+      </form>
     </>}
     <button onClick={handleSignOut} className="secondary mt-5 w-full"><LogOut size={16}/> Se déconnecter</button><Alerts error={error}/>
   </Panel></Centered>
