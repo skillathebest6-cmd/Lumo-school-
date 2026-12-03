@@ -290,28 +290,23 @@ export default function App() {
       </div></section>
     </div>
   </div>
-  if (!isPlatformAdmin) return <Centered><Panel>
-    <Logo/>
-    {schoolWorkspaceLoading ? <div className="py-10 text-center text-sm text-slate-500">Chargement de votre espace scolaire…</div> : schoolWorkspace?.schools ? <>
-      <div className="mt-7 flex h-14 w-14 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-600"><School size={28}/></div>
-      <p className="mt-5 text-xs font-bold uppercase tracking-widest text-emerald-700">Établissement activé</p>
-      <h1 className="mt-2 text-2xl font-black">{schoolWorkspace.schools.name}</h1>
-      <p className="mt-2 text-sm text-slate-500">Votre établissement est bien associé à ce compte. Vous êtes connecté en tant que <strong>{schoolWorkspace.role}</strong>.</p>
-      <div className="mt-5 rounded-xl bg-slate-50 p-4 text-sm text-slate-600"><div className="flex justify-between"><span>Statut</span><strong>{schoolWorkspace.schools.status}</strong></div><div className="mt-2 flex justify-between"><span>Licence valable jusqu’au</span><strong>{date(schoolWorkspace.schools.license_expires_at)}</strong></div></div>
-      <p className="mt-4 text-xs leading-relaxed text-slate-500">L’activation est terminée. Les modules de gestion scolaire seront accessibles depuis cet espace au fur et à mesure de leur mise en service.</p>
-      <YasmineChat userRole={schoolWorkspace.role} schoolName={schoolWorkspace.schools.name} language={lang}/>
-    </> : <>
-      <div className="mt-7 flex h-14 w-14 items-center justify-center rounded-2xl bg-amber-50 text-amber-600"><ShieldCheck size={28}/></div>
-      <h1 className="mt-5 text-2xl font-black">Aucun établissement associé</h1>
-      <p className="mt-2 text-sm text-slate-500">Le compte <strong>{userEmail}</strong> n’est pas encore associé à une école active. Tu peux terminer l’activation ici avec le code reçu du Fondateur.</p>
-      <form onSubmit={activateExistingSchool} className="mt-5 space-y-3 text-left">
-        <Field label="Nom de l’établissement"><input required minLength={2} className="field" value={activationForm.schoolName} onChange={e=>setActivationForm({...activationForm,schoolName:e.target.value})} placeholder="Nom officiel de l’école"/></Field>
-        <Field label="Code de licence"><input required className="field uppercase tracking-wider" value={activationForm.licenseCode} onChange={e=>setActivationForm({...activationForm,licenseCode:e.target.value.toUpperCase()})} placeholder="Code fourni par LUMO SCHOOL"/></Field>
-        <button disabled={loading} className="primary w-full">{loading?'Activation…':'Activer mon école'}</button>
-      </form>
-    </>}
-    <button onClick={handleSignOut} className="secondary mt-5 w-full"><LogOut size={16}/> Se déconnecter</button><Alerts error={error}/>
-  </Panel></Centered>
+  if (!isPlatformAdmin) {
+    if (schoolWorkspace?.schools) return <SchoolAdminWorkspace workspace={schoolWorkspace} userEmail={userEmail} onSignOut={handleSignOut} language={lang}/>
+    return <Centered><Panel>
+      <Logo/>
+      {schoolWorkspaceLoading ? <div className="py-10 text-center text-sm text-slate-500">Chargement de votre espace scolaire…</div> : <>
+        <div className="mt-7 flex h-14 w-14 items-center justify-center rounded-2xl bg-amber-50 text-amber-600"><ShieldCheck size={28}/></div>
+        <h1 className="mt-5 text-2xl font-black">Aucun établissement associé</h1>
+        <p className="mt-2 text-sm text-slate-500">Le compte <strong>{userEmail}</strong> n’est pas encore associé à une école active. Tu peux terminer l’activation ici avec le code reçu du Fondateur.</p>
+        <form onSubmit={activateExistingSchool} className="mt-5 space-y-3 text-left">
+          <Field label="Nom de l’établissement"><input required minLength={2} className="field" value={activationForm.schoolName} onChange={e=>setActivationForm({...activationForm,schoolName:e.target.value})} placeholder="Nom officiel de l’école"/></Field>
+          <Field label="Code de licence"><input required className="field uppercase tracking-wider" value={activationForm.licenseCode} onChange={e=>setActivationForm({...activationForm,licenseCode:e.target.value.toUpperCase()})} placeholder="Code fourni par LUMO SCHOOL"/></Field>
+          <button disabled={loading} className="primary w-full">{loading?'Activation…':'Activer mon école'}</button>
+        </form>
+      </>}
+      <button onClick={handleSignOut} className="secondary mt-5 w-full"><LogOut size={16}/> Se déconnecter</button><Alerts error={error}/>
+    </Panel></Centered>
+  }
 
   const nav = [
     { id: 'overview', label: 'Vue générale', icon: LayoutDashboard },
@@ -385,3 +380,110 @@ function Metric({icon:Icon,label,value,detail}) { return <div className="rounded
 function Empty({children}) { return <div className="py-10 text-center text-sm text-slate-400">{children}</div> }
 function SchoolTable({rows}) { return rows.length?<div className="overflow-x-auto"><table className="w-full min-w-[620px] text-left text-sm"><thead><tr className="border-b text-[11px] uppercase tracking-wide text-slate-400"><th className="px-3 py-3">Établissement</th><th className="px-3 py-3">Contact</th><th className="px-3 py-3">Statut</th><th className="px-3 py-3">Créé le</th></tr></thead><tbody>{rows.map(s=><tr key={s.id} className="border-b border-slate-100 last:border-0"><td className="px-3 py-4"><div className="font-bold">{s.name}</div><div className="text-xs text-slate-400">{s.slug}</div></td><td className="px-3 py-4 text-xs text-slate-500">{s.email||s.phone||'—'}</td><td className="px-3 py-4"><span className="rounded-full bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-700">{s.status}</span></td><td className="px-3 py-4 text-xs text-slate-500">{date(s.created_at)}</td></tr>)}</tbody></table></div>:<Empty>Aucun établissement enregistré.</Empty> }
 function LicenseTable({rows,schoolName}) { return rows.length?<div className="overflow-x-auto"><table className="w-full min-w-[560px] text-left text-sm"><thead><tr className="border-b text-[11px] uppercase tracking-wide text-slate-400"><th className="px-3 py-3">Durée</th><th className="px-3 py-3">Établissement</th><th className="px-3 py-3">Statut</th><th className="px-3 py-3">Créé le</th><th className="px-3 py-3">Expiration</th></tr></thead><tbody>{rows.map(x=><tr key={x.id} className="border-b border-slate-100 last:border-0"><td className="px-3 py-4 font-bold">{x.duration_months} mois</td><td className="px-3 py-4 text-xs">{schoolName(x.school_id)}</td><td className="px-3 py-4 text-xs">{x.status}</td><td className="px-3 py-4 text-xs text-slate-500">{date(x.created_at)}</td><td className="px-3 py-4 text-xs text-slate-500">{date(x.expires_at)}</td></tr>)}</tbody></table></div>:<Empty>Aucune licence générée pour le moment.</Empty> }
+
+
+function SchoolAdminWorkspace({workspace,userEmail,onSignOut,language='fr'}) {
+  const school = workspace.schools || {}
+  const schoolId = school.id
+  const isSchoolAdmin = workspace.role === 'school_admin'
+  const [section,setSection] = useState('overview')
+  const [students,setStudents] = useState([])
+  const [units,setUnits] = useState([])
+  const [loading,setLoading] = useState(true)
+  const [saving,setSaving] = useState(false)
+  const [error,setError] = useState('')
+  const [notice,setNotice] = useState('')
+  const [search,setSearch] = useState('')
+  const [showStudentForm,setShowStudentForm] = useState(false)
+  const [studentForm,setStudentForm] = useState({first_name:'',last_name:'',student_number:'',class_label:'',date_of_birth:''})
+  const [mobileNav,setMobileNav] = useState(false)
+
+  const loadWorkspace = useCallback(async () => {
+    if (!schoolId || !isSchoolAdmin) { setLoading(false); return }
+    setLoading(true); setError('')
+    try {
+      const [studentResult,unitResult] = await Promise.all([
+        supabase.from('students').select('id,student_number,first_name,last_name,class_label,status,date_of_birth,created_at').eq('school_id',schoolId).order('created_at',{ascending:false}),
+        supabase.from('school_units').select('id,name,level,manager_title,is_active').eq('school_id',schoolId).order('created_at',{ascending:true})
+      ])
+      if (studentResult.error) throw studentResult.error
+      if (unitResult.error) throw unitResult.error
+      setStudents(studentResult.data || [])
+      setUnits(unitResult.data || [])
+    } catch(e) { setError(e.message || 'Impossible de charger les données de votre établissement.') }
+    finally { setLoading(false) }
+  },[schoolId,isSchoolAdmin])
+
+  useEffect(()=>{loadWorkspace()},[loadWorkspace])
+
+  const activeStudents = students.filter(s=>s.status==='active').length
+  const archivedStudents = students.filter(s=>s.status!=='active').length
+  const classCount = new Set(students.map(s=>s.class_label).filter(Boolean)).size
+  const filteredStudents = students.filter(s=>([s.first_name,s.last_name,s.student_number,s.class_label].filter(Boolean).join(' ').toLowerCase()).includes(search.toLowerCase()))
+  const currencyCode = school.currency_code || 'GNF'
+  const menu = [{id:'overview',label:'Vue générale',icon:LayoutDashboard},{id:'students',label:'Élèves',icon:Users},{id:'units',label:'Cycles & unités',icon:GraduationCap},{id:'settings',label:'Établissement',icon:School}]
+  const heading = menu.find(x=>x.id===section)?.label || 'Vue générale'
+
+  async function addStudent(e) {
+    e.preventDefault(); setError(''); setNotice('')
+    if (!studentForm.first_name.trim() || !studentForm.last_name.trim()) {setError('Le prénom et le nom sont obligatoires.');return}
+    setSaving(true)
+    try {
+      const studentNumber = studentForm.student_number.trim() || 'LUMO-'+Date.now().toString().slice(-8)
+      const {error:insertError} = await supabase.from('students').insert({
+        school_id:schoolId,student_number:studentNumber,first_name:studentForm.first_name.trim(),
+        last_name:studentForm.last_name.trim(),class_label:studentForm.class_label.trim() || null,
+        date_of_birth:studentForm.date_of_birth || null,status:'active'
+      })
+      if (insertError) throw insertError
+      setStudentForm({first_name:'',last_name:'',student_number:'',class_label:'',date_of_birth:''})
+      setShowStudentForm(false); setNotice('Élève ajouté avec succès.')
+      await loadWorkspace()
+    } catch(e2) { setError(e2.message || 'Impossible d’ajouter cet élève.') }
+    finally { setSaving(false) }
+  }
+
+  async function archiveStudent(student) {
+    if (!window.confirm('Archiver le dossier de '+student.first_name+' '+student.last_name+' ?')) return
+    setError('');setNotice('');setSaving(true)
+    try {
+      const {error:updateError}=await supabase.from('students').update({status:'inactive'}).eq('id',student.id).eq('school_id',schoolId)
+      if(updateError) throw updateError
+      setNotice('Dossier élève archivé.'); await loadWorkspace()
+    } catch(e) {setError(e.message || 'Archivage impossible.')}
+    finally {setSaving(false)}
+  }
+
+  if (!isSchoolAdmin) return <div className="min-h-screen bg-slate-50 p-5"><div className="mx-auto max-w-xl rounded-3xl border border-slate-200 bg-white p-8 text-center shadow-sm"><Logo/><h1 className="mt-8 text-2xl font-black">Votre espace est en préparation</h1><p className="mt-3 text-sm leading-6 text-slate-500">Votre rôle ({workspace.role}) est bien reconnu. L’interface dédiée à cette fonction sera activée avec ses permissions propres.</p><button onClick={onSignOut} className="secondary mt-6 w-full">Se déconnecter</button></div><YasmineChat userRole={workspace.role} schoolName={school.name} language={language}/></div>
+
+  return <div className="min-h-screen bg-[#f4f7fb] text-slate-900 md:flex" dir={language==='ar'?'rtl':'ltr'}>
+    <aside className={`${mobileNav?'fixed inset-0 z-40 flex':'hidden'} md:relative md:flex md:w-72 md:flex-col bg-[#101c35] p-5 text-white`}>
+      <div className="flex items-center justify-between"><Logo light/><button className="md:hidden rounded-lg p-2 hover:bg-white/10" onClick={()=>setMobileNav(false)}><X/></button></div>
+      <div className="mt-9 rounded-2xl border border-white/10 bg-white/5 p-4"><div className="text-[10px] font-bold uppercase tracking-[.18em] text-cyan-200">Espace établissement</div><div className="mt-2 font-extrabold">{school.name}</div><div className="mt-1 text-xs text-slate-400">Administrateur scolaire</div></div>
+      <nav className="mt-6 space-y-1">{menu.map(item=><button key={item.id} onClick={()=>{setSection(item.id);setMobileNav(false)}} className={`nav-item w-full ${section===item.id?'nav-active':''}`}><item.icon size={18}/>{item.label}</button>)}</nav>
+      <div className="mt-auto border-t border-white/10 pt-5"><div className="break-all text-xs text-slate-400">{userEmail}</div><button onClick={onSignOut} className="mt-4 flex w-full items-center gap-2 rounded-xl px-3 py-2.5 text-sm text-slate-300 hover:bg-white/10"><LogOut size={17}/> Déconnexion</button></div>
+    </aside>
+    <main className="min-w-0 flex-1">
+      <header className="sticky top-0 z-20 flex items-center justify-between border-b border-slate-200 bg-white/90 px-4 py-4 backdrop-blur md:px-8"><div className="flex items-center gap-3"><button className="md:hidden rounded-lg border p-2" onClick={()=>setMobileNav(true)}><Menu/></button><div><div className="text-xs text-slate-400">LUMO SCHOOL / {school.name}</div><h1 className="text-lg font-extrabold">{heading}</h1></div></div><div className="flex items-center gap-2"><span className="hidden rounded-full bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-700 sm:inline-flex">Licence active</span><button onClick={loadWorkspace} className="icon-btn" title="Actualiser"><RefreshCw size={17}/></button></div></header>
+      <div className="mx-auto max-w-7xl p-4 md:p-8">
+        <div className="mb-7 flex flex-col justify-between gap-4 sm:flex-row sm:items-end"><div><p className="text-xs font-bold uppercase tracking-[.18em] text-cyan-700">Pilotage de votre établissement</p><h2 className="mt-2 text-2xl font-black md:text-3xl">{section==='overview'?'Bonjour, bienvenue 👋':heading}</h2><p className="mt-2 text-sm text-slate-500">Gérez les opérations scolaires depuis un espace centralisé et sécurisé.</p></div><div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-600"><span className="h-2 w-2 rounded-full bg-emerald-500"/>{school.name}</div></div>
+        <Alerts error={error} notice={notice}/>
+        {loading&&<div className="mb-4 flex items-center gap-2 text-xs text-slate-500"><RefreshCw size={14} className="animate-spin"/> Chargement des données de l’établissement…</div>}
+        {section==='overview'&&<>
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4"><Metric icon={Users} label="Élèves inscrits" value={students.length} detail="Dossiers enregistrés"/><Metric icon={CheckCircle2} label="Élèves actifs" value={activeStudents} detail="Inscriptions actives"/><Metric icon={GraduationCap} label="Classes renseignées" value={classCount} detail="À partir des dossiers élèves"/><Metric icon={School} label="Unités scolaires" value={units.length} detail="Cycles configurés"/></div>
+          <div className="mt-6 grid gap-5 xl:grid-cols-[1.3fr_.7fr]"><section className="panel"><div className="mb-4 flex items-center justify-between"><div><h3 className="font-extrabold">Dernières inscriptions</h3><p className="mt-1 text-xs text-slate-400">Les élèves récemment ajoutés</p></div><button onClick={()=>setSection('students')} className="text-xs font-bold text-cyan-700">Voir les élèves</button></div>
+            {students.slice(0,5).length?<div className="divide-y divide-slate-100">{students.slice(0,5).map(s=><div key={s.id} className="flex items-center gap-3 py-3"><div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-cyan-50 text-sm font-black text-cyan-700">{s.first_name?.[0]}{s.last_name?.[0]}</div><div className="min-w-0 flex-1"><div className="truncate text-sm font-bold">{s.first_name} {s.last_name}</div><div className="text-xs text-slate-400">{s.student_number} · {s.class_label||'Classe non définie'}</div></div><span className="rounded-full bg-emerald-50 px-2.5 py-1 text-[10px] font-bold text-emerald-700">Actif</span></div>)}</div>:<Empty>Aucune inscription pour le moment. Ajoutez votre premier élève depuis le module Élèves.</Empty>}
+          </section><section className="panel"><h3 className="font-extrabold">Accès rapides</h3><button onClick={()=>{setSection('students');setShowStudentForm(true)}} className="action-card mt-4"><Plus size={19}/><span><strong>Inscrire un élève</strong><small>Créer un dossier scolaire</small></span></button><button onClick={()=>setSection('units')} className="action-card mt-2"><GraduationCap size={19}/><span><strong>Voir les unités</strong><small>Consulter les cycles de l’établissement</small></span></button><div className="mt-4 rounded-xl bg-slate-50 p-3 text-xs text-slate-500">Devise de gestion : <strong>{currencyCode}</strong></div></section></div>
+        </>}
+        {section==='students'&&<section className="panel"><div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"><div><h3 className="font-extrabold">Registre des élèves</h3><p className="mt-1 text-xs text-slate-500">{students.length} dossier(s) · {activeStudents} actif(s) · {archivedStudents} archivé(s)</p></div><button onClick={()=>setShowStudentForm(true)} className="primary"><Plus size={17}/> Nouvel élève</button></div><div className="relative mb-4 max-w-md"><Search size={16} className="absolute left-3 top-3 text-slate-400"/><input className="field pl-9" placeholder="Rechercher par nom, matricule ou classe…" value={search} onChange={e=>setSearch(e.target.value)}/></div>
+          {filteredStudents.length?<div className="overflow-x-auto"><table className="w-full min-w-[680px] text-left text-sm"><thead><tr className="border-b text-[11px] uppercase tracking-wide text-slate-400"><th className="px-3 py-3">Élève</th><th className="px-3 py-3">Matricule</th><th className="px-3 py-3">Classe</th><th className="px-3 py-3">Statut</th><th className="px-3 py-3">Action</th></tr></thead><tbody>{filteredStudents.map(s=><tr key={s.id} className="border-b border-slate-100"><td className="px-3 py-3 font-semibold">{s.first_name} {s.last_name}</td><td className="px-3 py-3 text-xs text-slate-500">{s.student_number}</td><td className="px-3 py-3">{s.class_label||'—'}</td><td className="px-3 py-3"><span className={`rounded-full px-2.5 py-1 text-[10px] font-bold ${s.status==='active'?'bg-emerald-50 text-emerald-700':'bg-slate-100 text-slate-500'}`}>{s.status==='active'?'Actif':'Archivé'}</span></td><td className="px-3 py-3">{s.status==='active'&&<button disabled={saving} onClick={()=>archiveStudent(s)} className="rounded-lg border border-rose-200 px-3 py-1.5 text-xs font-semibold text-rose-700 disabled:opacity-50">Archiver</button>}</td></tr>)}</tbody></table></div>:<Empty>{search?'Aucun résultat pour cette recherche.':'Aucun élève enregistré. Utilisez « Nouvel élève » pour commencer.'}</Empty>}
+        </section>}
+        {section==='units'&&<section className="panel"><h3 className="font-extrabold">Cycles et unités scolaires</h3><p className="mt-1 text-sm text-slate-500">Structure pédagogique actuellement configurée pour votre établissement.</p>{units.length?<div className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{units.map(u=><div key={u.id} className="rounded-2xl border border-slate-200 p-4"><div className="flex items-center justify-between"><span className="rounded-lg bg-cyan-50 p-2 text-cyan-700"><GraduationCap size={19}/></span><span className={`rounded-full px-2 py-1 text-[10px] font-bold ${u.is_active?'bg-emerald-50 text-emerald-700':'bg-slate-100 text-slate-500'}`}>{u.is_active?'Active':'Inactive'}</span></div><h4 className="mt-4 font-extrabold">{u.name}</h4><p className="mt-1 text-xs text-slate-500">{u.manager_title}</p></div>)}</div>:<Empty>Aucune unité scolaire n’a encore été configurée.</Empty>}</section>}
+        {section==='settings'&&<section className="panel"><h3 className="font-extrabold">Informations de l’établissement</h3><div className="mt-5 grid gap-4 sm:grid-cols-2"><div className="rounded-xl bg-slate-50 p-4"><div className="text-xs text-slate-400">Nom officiel</div><div className="mt-1 font-bold">{school.name}</div></div><div className="rounded-xl bg-slate-50 p-4"><div className="text-xs text-slate-400">Statut</div><div className="mt-1 font-bold">{school.status||'—'}</div></div><div className="rounded-xl bg-slate-50 p-4"><div className="text-xs text-slate-400">Licence valable jusqu’au</div><div className="mt-1 font-bold">{date(school.license_expires_at)}</div></div><div className="rounded-xl bg-slate-50 p-4"><div className="text-xs text-slate-400">Devise principale</div><div className="mt-1 font-bold">{currencyCode}</div></div></div><p className="mt-4 text-xs text-slate-400">Les modifications des informations contractuelles seront réservées aux opérations autorisées par le Fondateur.</p></section>}
+        <div className="mt-8 flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-5 text-xs text-slate-400"><span>© 2026 LUMO SCHOOL · {school.name}</span><span>Accès sécurisé · {workspace.role}</span></div>
+      </div>
+    </main>
+    <YasmineChat userRole={workspace.role} schoolName={school.name} language={language}/>
+    {showStudentForm&&<div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4"><form onSubmit={addStudent} className="max-h-[92vh] w-full max-w-xl overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl"><div className="flex items-center justify-between"><div><h3 className="text-xl font-black">Inscrire un élève</h3><p className="mt-1 text-xs text-slate-500">Création d’un dossier dans {school.name}</p></div><button type="button" onClick={()=>setShowStudentForm(false)} className="icon-btn"><X size={18}/></button></div><div className="mt-5 grid gap-4 sm:grid-cols-2"><Field label="Prénom"><input required className="field" value={studentForm.first_name} onChange={e=>setStudentForm({...studentForm,first_name:e.target.value})}/></Field><Field label="Nom"><input required className="field" value={studentForm.last_name} onChange={e=>setStudentForm({...studentForm,last_name:e.target.value})}/></Field><Field label="Matricule (facultatif)"><input className="field" value={studentForm.student_number} onChange={e=>setStudentForm({...studentForm,student_number:e.target.value})} placeholder="Généré automatiquement si vide"/></Field><Field label="Classe"><input className="field" value={studentForm.class_label} onChange={e=>setStudentForm({...studentForm,class_label:e.target.value})} placeholder="Ex. 7e année A"/></Field><Field label="Date de naissance"><input type="date" className="field" value={studentForm.date_of_birth} onChange={e=>setStudentForm({...studentForm,date_of_birth:e.target.value})}/></Field></div><div className="mt-6 flex justify-end gap-2"><button type="button" className="secondary" onClick={()=>setShowStudentForm(false)}>Annuler</button><button disabled={saving} className="primary">{saving?'Enregistrement…':'Enregistrer l’élève'}</button></div></form></div>}
+  </div>
+}
