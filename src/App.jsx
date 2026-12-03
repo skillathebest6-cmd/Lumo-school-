@@ -332,6 +332,7 @@ export default function App() {
     </div>
   </div>
   if (!isPlatformAdmin) {
+    if (schoolWorkspace?.schools && schoolWorkspace.role==='teacher') return <TeacherWorkspace workspace={schoolWorkspace} userEmail={userEmail} onSignOut={handleSignOut} language={lang}/>
     if (schoolWorkspace?.schools) return <SchoolAdminWorkspace workspace={schoolWorkspace} userEmail={userEmail} onSignOut={handleSignOut} language={lang}/>
     return <Centered><Panel>
       <Logo/>
