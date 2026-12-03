@@ -24,6 +24,8 @@ export default function App() {
   const [schools, setSchools] = useState([])
   const [licenses, setLicenses] = useState([])
   const [auditLogs, setAuditLogs] = useState([])
+  const [platformAdmins, setPlatformAdmins] = useState([])
+  const [adminEmail, setAdminEmail] = useState('')
   const [units, setUnits] = useState([])
   const [search, setSearch] = useState('')
   const [showSchoolForm, setShowSchoolForm] = useState(false)
@@ -56,7 +58,9 @@ export default function App() {
       if (l.error) throw l.error
       if (u.error) throw u.error
       if (a.error) throw a.error
-      setSchools(s.data || []); setLicenses(l.data || []); setUnits(u.data || []); setAuditLogs(a.data || [])
+      const adminResult = isFounder ? await supabase.functions.invoke('manage-platform-admins', { body: { action: 'list' } }) : { data: { admins: [] }, error: null }
+      if (adminResult.error) throw adminResult.error
+      setSchools(s.data || []); setLicenses(l.data || []); setUnits(u.data || []); setAuditLogs(a.data || []); setPlatformAdmins(adminResult.data?.admins || [])
     } catch (e) { setError(e.message || 'Impossible de charger les données.') }
     finally { setLoading(false) }
   }, [isPlatformAdmin, isFounder])
@@ -100,7 +104,7 @@ export default function App() {
     } catch (e2) { setError(e2.message || 'Impossible de créer le compte.') }
     finally { setLoading(false) }
   }
-  async function handleSignOut() { await supabase.auth.signOut(); setSchools([]); setLicenses([]); setUnits([]); setAuditLogs([]) }
+  async function handleSignOut() { await supabase.auth.signOut(); setSchools([]); setLicenses([]); setUnits([]); setAuditLogs([]); setPlatformAdmins([]) }
 
   async function createSchool(e) {
     e.preventDefault(); setError(''); setNotice(''); setLoading(true)
@@ -135,6 +139,19 @@ export default function App() {
       setNotice('Code généré. Copie-le maintenant : il ne sera plus affiché après fermeture de cet écran.')
       await loadData()
     } catch (e) { setError(e.message || 'Génération du code impossible.') }
+    finally { setLoading(false) }
+  }
+
+  async function managePlatformAdmin(action) {
+    setError(''); setNotice(''); setLoading(true)
+    try {
+      const { data, error: fnError } = await supabase.functions.invoke('manage-platform-admins', { body: { action, email: adminEmail.trim() } })
+      if (fnError) throw fnError
+      if (data?.error) throw new Error(data.error)
+      setNotice(data?.message || (action === 'grant' ? 'Administrateur ajouté.' : 'Administrateur retiré.'))
+      setAdminEmail('')
+      await loadData()
+    } catch (e) { setError(e.message || 'Gestion des administrateurs impossible.') }
     finally { setLoading(false) }
   }
 
@@ -186,7 +203,7 @@ export default function App() {
   const nav = [
     { id: 'overview', label: 'Vue générale', icon: LayoutDashboard },
     { id: 'schools', label: 'Établissements', icon: School },
-    ...(isFounder ? [{ id: 'licenses', label: 'Licences & codes', icon: KeyRound }, { id: 'audit', label: 'Journal d’activité', icon: ShieldCheck }] : []),
+    ...(isFounder ? [{ id: 'licenses', label: 'Licences & codes', icon: KeyRound }, { id: 'admins', label: 'Administrateurs', icon: Users }, { id: 'audit', label: 'Journal d’activité', icon: ShieldCheck }] : []),
     { id: 'units', label: 'Unités & hiérarchie', icon: GraduationCap },
   ]
   const pageTitle = nav.find(n=>n.id===page)?.label || 'Vue générale'
@@ -206,6 +223,7 @@ export default function App() {
         {page==='overview' && <><div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4"><Metric icon={School} label="Établissements" value={schools.length} detail="Enregistrés sur la plateforme"/>{isFounder && <Metric icon={KeyRound} label="Codes disponibles" value={licenses.filter(x=>x.status==='available').length} detail="Prêts à être vendus"/>}<Metric icon={ShieldCheck} label="Licences actives" value={activeLicenses} detail="Disponibles ou attribuées"/><Metric icon={GraduationCap} label="Unités scolaires" value={units.length} detail="Primaire, collège, lycée…"/></div><div className="mt-7 grid gap-5 xl:grid-cols-[1.4fr_1fr]"><section className="panel"><div className="mb-4 flex items-center justify-between"><h3 className="font-extrabold">Derniers établissements</h3><button className="text-xs font-bold text-cyan-700" onClick={()=>setPage('schools')}>Tout voir</button></div><SchoolTable rows={schools.slice(0,5)}/></section><section className="panel"><h3 className="font-extrabold">Actions rapides</h3><button className="action-card mt-4" onClick={()=>{setPage('schools');setShowSchoolForm(true)}}><Plus size={19}/><span><strong>Créer un établissement</strong><small>Ajouter une école et ses unités</small></span></button>{isFounder && <button className="action-card mt-2" onClick={()=>setPage('licenses')}><KeyRound size={19}/><span><strong>Générer une licence</strong><small>Code de 3, 6 ou 9 mois</small></span></button>}</section></div></>}
         {page==='schools' && <section className="panel"><div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"><div><h3 className="font-extrabold">Tous les établissements</h3><p className="mt-1 text-xs text-slate-500">{schools.length} établissement(s) enregistré(s)</p></div><button onClick={()=>setShowSchoolForm(true)} className="primary"><Plus size={17}/> Nouvel établissement</button></div><div className="relative mb-4 max-w-sm"><Search size={16} className="absolute left-3 top-3 text-slate-400"/><input className="field pl-9" placeholder="Rechercher un établissement…" value={search} onChange={e=>setSearch(e.target.value)}/></div><SchoolTable rows={filteredSchools}/></section>}
         {page==='licenses' && isFounder && <div className="grid gap-5 xl:grid-cols-[.8fr_1.2fr]"><section className="panel"><h3 className="font-extrabold">Générer un code de licence</h3><p className="mt-2 text-sm text-slate-500">Le code en clair n’est affiché qu’une seule fois. Conserve-le avant de quitter cet écran.</p><label className="mt-5 block text-xs font-bold text-slate-600">Durée de validité</label><select value={licenseDuration} onChange={e=>setLicenseDuration(e.target.value)} className="field mt-2"><option value="3">3 mois — {money(300)}</option><option value="6">6 mois — {money(600)}</option><option value="9">9 mois — {money(900)}</option></select><button disabled={loading} onClick={generateLicense} className="primary mt-4 w-full"><KeyRound size={17}/> Générer le code</button>{newCode&&<div className="mt-5 rounded-xl border border-emerald-200 bg-emerald-50 p-4"><p className="text-xs font-bold text-emerald-800">NOUVEAU CODE — À COPIER MAINTENANT</p><div className="mt-2 flex items-center gap-2"><code className="min-w-0 flex-1 break-all text-lg font-black tracking-wider text-emerald-950">{newCode}</code><button onClick={copyCode} className="rounded-lg bg-white p-2 text-emerald-800"><Copy size={17}/></button></div></div>}<div className="mt-5 rounded-xl bg-slate-50 p-3 text-xs text-slate-500">Les paiements Stripe et Chariow ne sont pas activés. Tu gères la vente des codes manuellement.</div></section><section className="panel"><h3 className="mb-4 font-extrabold">Historique des licences</h3><LicenseTable rows={licenses} schoolName={schoolName}/></section></div>}
+        {page==='admins' && isFounder && <section className="panel"><div className="mb-5"><h3 className="font-extrabold">Administrateurs de la plateforme</h3><p className="mt-1 text-sm text-slate-500">Attribue ou retire le rôle opérationnel. Ces comptes ne reçoivent jamais les droits du Fondateur.</p></div><form onSubmit={e=>{e.preventDefault();managePlatformAdmin('grant')}} className="mb-6 flex flex-col gap-3 sm:flex-row"><input required type="email" className="field flex-1" placeholder="adresse@email.com" value={adminEmail} onChange={e=>setAdminEmail(e.target.value)}/><button disabled={loading} className="primary"><Plus size={17}/> Ajouter un administrateur</button></form><div className="overflow-x-auto"><table className="w-full min-w-[520px] text-left text-sm"><thead><tr className="border-b text-[11px] uppercase tracking-wide text-slate-400"><th className="px-3 py-3">Adresse e-mail</th><th className="px-3 py-3">Dernière connexion</th><th className="px-3 py-3">Action</th></tr></thead><tbody>{platformAdmins.map(admin=><tr key={admin.id} className="border-b border-slate-100"><td className="px-3 py-4 font-semibold">{admin.email}</td><td className="px-3 py-4 text-xs text-slate-500">{date(admin.last_sign_in_at)}</td><td className="px-3 py-4"><button disabled={loading} onClick={()=>{if(window.confirm('Retirer le rôle Administrateur plateforme à '+admin.email+' ?')){setAdminEmail(admin.email);managePlatformAdmin('revoke')}}} className="rounded-lg border border-rose-200 px-3 py-2 text-xs font-bold text-rose-700">Retirer l’accès</button></td></tr>)}</tbody></table>{platformAdmins.length===0&&<Empty>Aucun administrateur délégué pour le moment.</Empty>}</div><p className="mt-4 text-xs text-slate-400">La personne doit d’abord créer un compte LUMO SCHOOL avec son adresse e-mail. Elle devra ensuite se reconnecter pour actualiser ses droits.</p></section>}
         {page==='audit' && isFounder && <section className="panel"><div className="mb-4"><h3 className="font-extrabold">Journal des actions sensibles</h3><p className="mt-1 text-xs text-slate-500">Historique réservé au Fondateur · 100 dernières opérations</p></div>{auditLogs.length ? <div className="overflow-x-auto"><table className="w-full min-w-[600px] text-left text-sm"><thead><tr className="border-b text-[11px] uppercase tracking-wide text-slate-400"><th className="px-3 py-3">Action</th><th className="px-3 py-3">Objet</th><th className="px-3 py-3">Détails</th><th className="px-3 py-3">Date</th></tr></thead><tbody>{auditLogs.map(log=><tr key={log.id} className="border-b border-slate-100"><td className="px-3 py-3 font-semibold">{log.action}</td><td className="px-3 py-3">{log.entity_type}</td><td className="px-3 py-3 text-xs text-slate-500">{JSON.stringify(log.metadata || {})}</td><td className="px-3 py-3 text-xs text-slate-500">{date(log.created_at)}</td></tr>)}</tbody></table></div> : <Empty>Aucune action enregistrée pour le moment.</Empty>}</section>}
         {page==='units' && <section className="panel"><h3 className="font-extrabold">Hiérarchie des établissements</h3><p className="mt-1 text-sm text-slate-500">Chaque responsable est limité à son unité. Les nominations nominatives seront activées avec le module d’invitation des comptes.</p><div className="mt-5 space-y-3">{schools.map(s=><div key={s.id} className="rounded-xl border border-slate-200 p-4"><div className="font-bold">{s.name}</div><div className="mt-3 grid gap-2 sm:grid-cols-2 xl:grid-cols-3">{units.filter(u=>u.school_id===s.id).map(u=><div key={u.id} className="rounded-lg bg-slate-50 p-3"><div className="text-xs font-bold text-cyan-800">{u.manager_title}</div><div className="mt-1 text-sm font-semibold">{u.name}</div><div className="mt-1 text-[11px] text-slate-500">{u.is_active?'Unité active':'Unité inactive'} · Responsable non nommé</div></div>)}</div></div>)}{schools.length===0&&<Empty>Les unités apparaîtront après la création du premier établissement.</Empty>}</div></section>}
         <footer className="mt-8 flex flex-col items-center justify-between gap-2 border-t border-slate-200 pt-5 text-[11px] text-slate-400 sm:flex-row"><span>© 2026 LUMO SCHOOL · {workspaceTitle}</span><span className="flex items-center gap-1"><Globe2 size={13}/> Données synchronisées avec Supabase</span></footer>
