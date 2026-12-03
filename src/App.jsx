@@ -43,6 +43,8 @@ export default function App() {
   const [schoolWorkspace, setSchoolWorkspace] = useState(null)
   const [schoolWorkspaceLoading, setSchoolWorkspaceLoading] = useState(false)
   const [activationForm, setActivationForm] = useState({ schoolName: '', licenseCode: '' })
+  const [joinForm,setJoinForm] = useState({fullName:'',email:'',password:'',confirmPassword:'',accessCode:''})
+  const [pendingJoinCode,setPendingJoinCode] = useState('')
 
   const platformRole = session?.user?.app_metadata?.platform_role
   const isFounder = platformRole === 'founder' || platformRole === 'super_admin'
@@ -110,6 +112,11 @@ export default function App() {
     e.preventDefault(); setError(''); setNotice(''); setLoading(true)
     const { data, error: e2 } = await supabase.auth.signInWithPassword(signIn)
     if (e2) setError(e2.message)
+    else if (pendingJoinCode) {
+      const {error:joinError}=await supabase.rpc('redeem_school_invitation',{p_code:pendingJoinCode})
+      if(joinError) setError(joinError.message)
+      else {setPendingJoinCode('');setNotice('Votre compte est associé à votre établissement avec le rôle prévu par votre code.')}
+    }
     else if ((data.user?.email || '').toLowerCase() === 'skilakamara@gmail.com') {
       const { data: activation, error: activationError } = await supabase.functions.invoke('initialize-founder')
       if (activationError) setNotice('Connexion réussie. Si ton adresse est confirmée, actualise la page pour vérifier l’activation Fondateur.')
@@ -169,6 +176,32 @@ export default function App() {
       setError(e2.message || 'Impossible de créer et activer l’établissement.')
     } finally { setLoading(false) }
   }
+  async function handleJoinSchool(e) {
+    e.preventDefault();setError('');setNotice('')
+    if(joinForm.password.length<8){setError('Le mot de passe doit contenir au moins 8 caractères.');return}
+    if(joinForm.password!==joinForm.confirmPassword){setError('Les deux mots de passe ne correspondent pas.');return}
+    if(joinForm.accessCode.trim().length<8){setError('Saisis le code d’accès transmis par ton établissement.');return}
+    setLoading(true)
+    try{
+      const email=joinForm.email.trim().toLowerCase()
+      const {data,error:signupError}=await supabase.auth.signUp({email,password:joinForm.password,options:{data:{full_name:joinForm.fullName.trim()}}})
+      if(signupError)throw signupError
+      if(!data.session){
+        setPendingJoinCode(joinForm.accessCode.trim().toUpperCase())
+        setSignIn({email,password:''})
+        setAuthMode('login')
+        setNotice('Compte créé. Confirme ton adresse e-mail, puis connecte-toi : ton code sera appliqué automatiquement.')
+      }else{
+        setSession(data.session)
+        const {error:joinError}=await supabase.rpc('redeem_school_invitation',{p_code:joinForm.accessCode.trim().toUpperCase()})
+        if(joinError)throw joinError
+        setNotice('Bienvenue ! Ton compte est associé à ton établissement avec le rôle attribué.')
+      }
+      setJoinForm({fullName:'',email:'',password:'',confirmPassword:'',accessCode:''})
+    }catch(err){setError(err.message||'Impossible de rejoindre cet établissement.')}
+    finally{setLoading(false)}
+  }
+
   async function activateExistingSchool(e) {
     e.preventDefault(); setError(''); setNotice('')
     if (activationForm.schoolName.trim().length < 2 || !activationForm.licenseCode.trim()) {
@@ -267,12 +300,20 @@ export default function App() {
         <div className="auth-quote"><span>“</span><div><strong>Apprendre. Organiser. Réussir.</strong><small>LUMO SCHOOL · Une nouvelle vision de l'école</small></div></div>
       </section>
       <section className="auth-card-wrap"><div className="auth-card">
-        <div className="mb-6 flex items-center justify-between"><div><div className="text-xs font-bold uppercase tracking-[.18em] text-cyan-700">{authMode==='login'?'Ravi de vous revoir':'Activez votre établissement'}</div><h2 className="mt-2 text-2xl font-black tracking-tight text-slate-950">{authMode==='login'?'Connectez-vous':'Créer mon école'}</h2><p className="mt-1 text-sm text-slate-500">{authMode==='login'?'Retrouvez votre espace de travail.':'Créez le compte du responsable et saisissez votre code de licence.'}</p></div><div className="auth-card-icon"><GraduationCap size={23}/></div></div>
-        <div className="auth-tabs"><button type="button" onClick={()=>{setAuthMode('login');setError('');setNotice('')}} className={authMode==='login'?'auth-tab active':'auth-tab'}>Connexion</button><button type="button" onClick={()=>{setAuthMode('signup');setError('');setNotice('')}} className={authMode==='signup'?'auth-tab active':'auth-tab'}>Créer mon école</button></div>
+        <div className="mb-6 flex items-center justify-between"><div><div className="text-xs font-bold uppercase tracking-[.18em] text-cyan-700">{authMode==='login'?'Ravi de vous revoir':authMode==='join'?'Rejoindre un établissement':'Activez votre établissement'}</div><h2 className="mt-2 text-2xl font-black tracking-tight text-slate-950">{authMode==='login'?'Connectez-vous':authMode==='join'?'Créer mon compte membre':'Créer mon école'}</h2><p className="mt-1 text-sm text-slate-500">{authMode==='login'?'Retrouvez votre espace de travail.':authMode==='join'?'Saisissez le code personnel fourni par votre établissement.':'Créez le compte du responsable et saisissez votre code de licence.'}</p></div><div className="auth-card-icon"><GraduationCap size={23}/></div></div>
+        <div className="auth-tabs"><button type="button" onClick={()=>{setAuthMode('login');setError('');setNotice('')}} className={authMode==='login'?'auth-tab active':'auth-tab'}>Connexion</button><button type="button" onClick={()=>{setAuthMode('join');setError('');setNotice('')}} className={authMode==='join'?'auth-tab active':'auth-tab'}>Code d’accès</button><button type="button" onClick={()=>{setAuthMode('signup');setError('');setNotice('')}} className={authMode==='signup'?'auth-tab active':'auth-tab'}>Créer mon école</button></div>
         {authMode==='login' ? <form onSubmit={handleSignIn} className="mt-6 space-y-4 auth-form">
           <Field label="Adresse e-mail"><div className="auth-input-wrap"><Mail size={17}/><input required type="email" autoComplete="username" value={signIn.email} onChange={e=>setSignIn({...signIn,email:e.target.value})} className="auth-input" placeholder="vous@exemple.com"/></div></Field>
           <Field label="Mot de passe"><div className="auth-input-wrap"><LockKeyhole size={17}/><input required type={showPassword?'text':'password'} autoComplete="current-password" value={signIn.password} onChange={e=>setSignIn({...signIn,password:e.target.value})} className="auth-input" placeholder="Votre mot de passe"/><button type="button" className="auth-eye" onClick={()=>setShowPassword(!showPassword)} aria-label="Afficher ou masquer le mot de passe">{showPassword?<EyeOff size={17}/>:<Eye size={17}/>}</button></div></Field>
           <button disabled={loading} className="auth-submit">{loading?'Connexion…':<>Se connecter <ArrowRight size={17}/></>}</button>
+        </form> : authMode==='join' ? <form onSubmit={handleJoinSchool} className="mt-5 space-y-3 auth-form">
+          <Field label="Nom complet"><div className="auth-input-wrap"><UserRound size={17}/><input required minLength={2} autoComplete="name" value={joinForm.fullName} onChange={e=>setJoinForm({...joinForm,fullName:e.target.value})} className="auth-input" placeholder="Votre nom complet"/></div></Field>
+          <Field label="Adresse e-mail"><div className="auth-input-wrap"><Mail size={17}/><input required type="email" autoComplete="email" value={joinForm.email} onChange={e=>setJoinForm({...joinForm,email:e.target.value})} className="auth-input" placeholder="vous@exemple.com"/></div></Field>
+          <Field label="Code d’accès fourni par l’école"><div className="auth-input-wrap"><KeyRound size={17}/><input required value={joinForm.accessCode} onChange={e=>setJoinForm({...joinForm,accessCode:e.target.value.toUpperCase()})} className="auth-input uppercase tracking-wider" placeholder="Code personnel"/></div></Field>
+          <Field label="Mot de passe"><div className="auth-input-wrap"><LockKeyhole size={17}/><input required minLength={8} type={showPassword?'text':'password'} autoComplete="new-password" value={joinForm.password} onChange={e=>setJoinForm({...joinForm,password:e.target.value})} className="auth-input" placeholder="8 caractères minimum"/><button type="button" className="auth-eye" onClick={()=>setShowPassword(!showPassword)}>{showPassword?<EyeOff size={17}/>:<Eye size={17}/>}</button></div></Field>
+          <Field label="Confirmer le mot de passe"><div className="auth-input-wrap"><LockKeyhole size={17}/><input required minLength={8} type={showConfirmPassword?'text':'password'} autoComplete="new-password" value={joinForm.confirmPassword} onChange={e=>setJoinForm({...joinForm,confirmPassword:e.target.value})} className="auth-input" placeholder="Répétez le mot de passe"/><button type="button" className="auth-eye" onClick={()=>setShowConfirmPassword(!showConfirmPassword)}>{showConfirmPassword?<EyeOff size={17}/>:<Eye size={17}/>}</button></div></Field>
+          <p className="pt-1 text-[11px] leading-relaxed text-slate-500">Le code définit votre établissement et vos permissions. Ne partagez pas ce code.</p>
+          <button disabled={loading} className="auth-submit">{loading?'Création du compte…':<>Créer mon compte et rejoindre l’école <ArrowRight size={17}/></>}</button>
         </form> : <form onSubmit={handleSignUp} className="mt-5 space-y-3 auth-form">
           <Field label="Nom complet du responsable"><div className="auth-input-wrap"><UserRound size={17}/><input required minLength={2} autoComplete="name" value={signUp.fullName} onChange={e=>setSignUp({...signUp,fullName:e.target.value})} className="auth-input" placeholder="Votre nom complet"/></div></Field>
           <Field label="Nom de l’établissement"><div className="auth-input-wrap"><School size={17}/><input required minLength={2} value={signUp.schoolName} onChange={e=>setSignUp({...signUp,schoolName:e.target.value})} className="auth-input" placeholder="Nom officiel de votre école"/></div></Field>
