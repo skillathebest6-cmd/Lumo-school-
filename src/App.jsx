@@ -87,7 +87,7 @@ export default function App() {
     let alive = true
     setSchoolWorkspaceLoading(true)
     supabase.from('school_memberships')
-      .select('role,schools(name,license_expires_at,status,currency_code)')
+      .select('role,schools(id,name,license_expires_at,status,currency_code)')
       .eq('user_id', session.user.id)
       .eq('is_active', true)
       .limit(1)
@@ -159,7 +159,7 @@ export default function App() {
           const { error: currencyError } = await supabase.from('schools').update({ currency_code: signUp.currency_code }).eq('id', schoolId)
           if (currencyError) throw currencyError
         }
-        const { data: membership, error: membershipError } = await supabase.from('school_memberships').select('role,schools(name,license_expires_at,status,currency_code)').eq('user_id', data.session.user.id).eq('is_active', true).limit(1).maybeSingle()
+        const { data: membership, error: membershipError } = await supabase.from('school_memberships').select('role,schools(id,name,license_expires_at,status,currency_code)').eq('user_id', data.session.user.id).eq('is_active', true).limit(1).maybeSingle()
         if (membershipError) throw membershipError
         setSchoolWorkspace(membership || null)
         setNotice('Félicitations ! Votre école « ' + signUp.schoolName.trim() + ' » est créée et activée. Votre espace scolaire est prêt.')
@@ -185,7 +185,7 @@ export default function App() {
       if (redeemError) throw redeemError
       setActivationForm({ schoolName: '', licenseCode: '' })
       const { data: membership } = await supabase.from('school_memberships')
-        .select('role,schools(name,license_expires_at,status)')
+        .select('role,schools(id,name,license_expires_at,status)')
         .eq('user_id', session.user.id).eq('is_active', true).limit(1).maybeSingle()
       setSchoolWorkspace(membership || null)
       setNotice('Votre établissement est maintenant activé.')
