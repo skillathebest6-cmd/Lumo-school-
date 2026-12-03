@@ -1120,7 +1120,7 @@ function SchoolAdminWorkspace({workspace,userEmail,onSignOut,language='fr'}) {
   async function createSchoolInvitation(e) {
     e.preventDefault();setError('');setNotice('');setGeneratedInvitation(null)
     const role=invitationForm.role
-    if(role==='teacher'&&(!invitationForm.target_name.trim()||!/^\\S+@\\S+\\.\\S+$/.test(invitationForm.target_email.trim())||!invitationForm.class_label.trim()||!invitationForm.subject_label.trim())){setError('Pour inscrire un enseignant, renseigne son nom complet, son e-mail professionnel, sa classe et sa matière.');return}
+    if(role==='teacher'&&(!invitationForm.target_name.trim()||!/^\S+@\S+\.\S+$/.test(invitationForm.target_email.trim())||!invitationForm.class_label.trim()||!invitationForm.subject_label.trim())){setError('Pour inscrire un enseignant, renseigne son nom complet, son e-mail professionnel, sa classe et sa matière.');return}
     if(role==='chef_de_classe'&&!invitationForm.class_label.trim()){setError('Pour un chef de classe, précise la classe à gérer.');return}
     if((role==='director'||role==='deputy_director')&&!invitationForm.unit_id){setError('Sélectionne l’unité que le directeur va superviser.');return}
     if((role==='student'||role==='parent')&&!invitationForm.student_id){setError('Sélectionne le dossier de l’élève à rattacher.');return}
