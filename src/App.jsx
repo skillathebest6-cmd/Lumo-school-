@@ -404,11 +404,11 @@ export default function App() {
   </div>
   if (isPlatformAdmin && demoWorkspace) return <SchoolAdminWorkspace workspace={demoWorkspace} userEmail={userEmail} onSignOut={()=>setDemoWorkspace(null)} language={lang} onLanguageChange={setLang}/>
   if (!isPlatformAdmin) {
-    if (schoolWorkspace?.schools && schoolWorkspace.role==='chef_de_classe') return <ClassLeaderWorkspace workspace={schoolWorkspace} userEmail={userEmail} onSignOut={handleSignOut} language={lang}/>
-    if (schoolWorkspace?.schools && schoolWorkspace.role==='teacher') return <TeacherWorkspace workspace={schoolWorkspace} userEmail={userEmail} onSignOut={handleSignOut} language={lang}/>
-    if (schoolWorkspace?.schools && ['student','parent'].includes(schoolWorkspace.role)) return <StudentParentWorkspace workspace={schoolWorkspace} userEmail={userEmail} onSignOut={handleSignOut} language={lang}/>
-    if (schoolWorkspace?.schools && schoolWorkspace.role==='accountant') return <AccountantWorkspace workspace={schoolWorkspace} userEmail={userEmail} onSignOut={handleSignOut} language={lang}/>
-    if (schoolWorkspace?.schools && ['director','deputy_director','general_secretary'].includes(schoolWorkspace.role)) return <LeadershipWorkspace workspace={schoolWorkspace} userEmail={userEmail} onSignOut={handleSignOut} language={lang}/>
+    if (schoolWorkspace?.schools && schoolWorkspace.role==='chef_de_classe') return <ClassLeaderWorkspace workspace={schoolWorkspace} userEmail={userEmail} onSignOut={handleSignOut} language={lang} onLanguageChange={setLang}/>
+    if (schoolWorkspace?.schools && schoolWorkspace.role==='teacher') return <TeacherWorkspace workspace={schoolWorkspace} userEmail={userEmail} onSignOut={handleSignOut} language={lang} onLanguageChange={setLang}/>
+    if (schoolWorkspace?.schools && ['student','parent'].includes(schoolWorkspace.role)) return <StudentParentWorkspace workspace={schoolWorkspace} userEmail={userEmail} onSignOut={handleSignOut} language={lang} onLanguageChange={setLang}/>
+    if (schoolWorkspace?.schools && schoolWorkspace.role==='accountant') return <AccountantWorkspace workspace={schoolWorkspace} userEmail={userEmail} onSignOut={handleSignOut} language={lang} onLanguageChange={setLang}/>
+    if (schoolWorkspace?.schools && ['director','deputy_director','general_secretary'].includes(schoolWorkspace.role)) return <LeadershipWorkspace workspace={schoolWorkspace} userEmail={userEmail} onSignOut={handleSignOut} language={lang} onLanguageChange={setLang}/>
     if (schoolWorkspace?.schools) return <SchoolAdminWorkspace workspace={schoolWorkspace} userEmail={userEmail} onSignOut={handleSignOut} language={lang} onLanguageChange={setLang}/>
     return <Centered><Panel>
       <Logo/>
@@ -625,7 +625,7 @@ function AccountantExpenseLedger({school}){
   return <section className="lumo-panel mt-5"><div className="mb-4 flex flex-wrap items-center justify-between gap-2"><div><h2 className="font-black">Dépenses de l’établissement</h2><p className="mt-1 text-xs text-slate-500">Registre financier réservé au personnel autorisé.</p></div><strong className="text-rose-700">{fmt(items.reduce((n,x)=>n+Number(x.amount||0),0))}</strong></div>{error&&<p className="mb-3 rounded-lg bg-rose-50 p-2 text-xs text-rose-700">{error}</p>}{notice&&<p className="mb-3 rounded-lg bg-emerald-50 p-2 text-xs text-emerald-700">{notice}</p>}<form onSubmit={save} className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4"><Field label="Date"><input type="date" className="field" value={form.expense_date} onChange={e=>setForm({...form,expense_date:e.target.value})}/></Field><Field label="Catégorie"><select className="field" value={form.category} onChange={e=>setForm({...form,category:e.target.value})}>{['Fonctionnement','Salaires','Électricité et eau','Transport','Matériel pédagogique','Entretien','Autre'].map(x=><option key={x}>{x}</option>)}</select></Field><Field label={'Montant ('+currency+')'}><input type="number" min="0.01" step="any" required className="field" value={form.amount} onChange={e=>setForm({...form,amount:e.target.value})}/></Field><Field label="Mode de paiement"><select className="field" value={form.payment_method} onChange={e=>setForm({...form,payment_method:e.target.value})}><option value="cash">Espèces</option><option value="bank_transfer">Virement</option><option value="mobile_money">Mobile money</option><option value="card">Carte</option><option value="other">Autre</option></select></Field><div className="sm:col-span-2"><Field label="Description"><input required className="field" value={form.description} onChange={e=>setForm({...form,description:e.target.value})}/></Field></div><Field label="Fournisseur / bénéficiaire"><input className="field" value={form.vendor} onChange={e=>setForm({...form,vendor:e.target.value})}/></Field><div className="flex items-end"><button disabled={busy} className="primary w-full">{busy?'Enregistrement…':'Ajouter la dépense'}</button></div></form><div className="mt-5 overflow-x-auto"><table className="w-full min-w-[520px] text-left text-sm"><thead><tr className="border-b text-[10px] uppercase text-slate-400"><th className="py-3">Date</th><th>Catégorie</th><th>Description</th><th className="text-right">Montant</th></tr></thead><tbody>{items.map(x=><tr key={x.id} className="border-b border-slate-100"><td className="py-3 text-xs">{date(x.expense_date)}</td><td>{x.category}</td><td>{x.description}</td><td className="text-right font-bold">{fmt(x.amount)}</td></tr>)}</tbody></table></div></section>
 }
 
-function StudentParentWorkspace({workspace,userEmail,onSignOut,language='fr'}) {
+function StudentParentWorkspace({workspace,userEmail,onSignOut,language='fr',onLanguageChange=()=>{}}) {
   const school=workspace.schools||{}
   const isParent=workspace.role==='parent'
   const [students,setStudents]=useState([])
@@ -686,7 +686,7 @@ function StudentParentWorkspace({workspace,userEmail,onSignOut,language='fr'}) {
     if(!w){setError('Autorisez les fenêtres contextuelles pour imprimer le bulletin.');return}
     w.document.open();w.document.write(html);w.document.close()
   }
-  return <div className="min-h-screen bg-[#f4f6fb] p-4 md:p-8" dir={language==='ar'?'rtl':'ltr'}><div className="mx-auto max-w-6xl"><header className="mb-6 flex items-center justify-between"><div><div className="text-[10px] font-black uppercase tracking-widest text-cyan-700">LUMO SCHOOL · {isParent?'ESPACE PARENT':'ESPACE ÉLÈVE'}</div><h1 className="text-2xl font-black">{school.name}</h1><p className="mt-1 text-xs text-slate-500">{userEmail}</p></div><button onClick={onSignOut} className="secondary"><LogOut size={15}/> Déconnexion</button></header>
+  return <div className="min-h-screen bg-[#f4f6fb] p-4 md:p-8" dir={language==='ar'?'rtl':'ltr'}><div className="mx-auto max-w-6xl"><header className="mb-6 flex items-center justify-between"><div><div className="text-[10px] font-black uppercase tracking-widest text-cyan-700">LUMO SCHOOL · {isParent?'ESPACE PARENT':'ESPACE ÉLÈVE'}</div><h1 className="text-2xl font-black">{school.name}</h1><p className="mt-1 text-xs text-slate-500">{userEmail}</p></div><div className="flex items-center gap-2"><select aria-label="Langue de l’application" value={language} onChange={e=>onLanguageChange(e.target.value)} className="rounded-xl border border-slate-200 bg-white px-2 py-2 text-xs"><option value="fr">Français</option><option value="en">English</option><option value="ar">العربية</option><option value="es">Español</option><option value="pt">Português</option></select><div className="flex items-center gap-2"><select aria-label="Langue de l’application" value={language} onChange={e=>onLanguageChange(e.target.value)} className="rounded-xl border border-slate-200 bg-white px-2 py-2 text-xs"><option value="fr">FR</option><option value="en">EN</option><option value="ar">AR</option><option value="es">ES</option><option value="pt">PT</option></select><button onClick={onSignOut} className="secondary"><LogOut size={15}/> Déconnexion</button></div></div></header>
     <SchoolAnnouncementsFeed schoolId={school.id} role={workspace.role}/>
     <MeetingsHub school={school} role={workspace.role} classes={classes}/>
     <div className="lumo-dashboard-hero rounded-3xl p-6 text-white"><div className="text-xs font-bold uppercase tracking-widest text-cyan-200">Mon espace scolaire</div><h2 className="mt-2 text-2xl font-black">{isParent?'Suivi de votre enfant':'Mon parcours scolaire'}</h2><p className="mt-2 text-sm text-slate-300">Consultez les informations scolaires autorisées par votre établissement.</p></div>
@@ -700,7 +700,7 @@ function StudentParentWorkspace({workspace,userEmail,onSignOut,language='fr'}) {
   </div></div>
 }
 
-function AccountantWorkspace({workspace,userEmail,onSignOut,language='fr'}) {
+function AccountantWorkspace({workspace,userEmail,onSignOut,language='fr',onLanguageChange=()=>{}}) {
   const school=workspace.schools||{}
   const [students,setStudents]=useState([])
   const [payments,setPayments]=useState([])
@@ -747,7 +747,7 @@ function AccountantWorkspace({workspace,userEmail,onSignOut,language='fr'}) {
   </div></div>
 }
 
-function LeadershipWorkspace({workspace,userEmail,onSignOut,language='fr'}) {
+function LeadershipWorkspace({workspace,userEmail,onSignOut,language='fr',onLanguageChange=()=>{}}) {
   const school=workspace.schools||{}
   const isSecretary=workspace.role==='general_secretary'
   const [units,setUnits]=useState([])
@@ -804,7 +804,7 @@ function ClassChatMemberPanel({schoolId,classLabel}) {
  return <section className="mt-4 rounded-2xl border border-violet-100 bg-white p-4"><div className="flex items-center justify-between gap-2"><div><h4 className="font-black text-violet-950">Groupe de classe · {classLabel}</h4><p className="mt-1 text-xs text-slate-500">Échanges avec les membres de ta classe</p></div><button onClick={load} className="secondary text-xs">Actualiser</button></div>{error&&<p className="mt-2 text-xs text-rose-600">{error}</p>}{!group?<p className="mt-3 rounded-xl bg-slate-50 p-3 text-xs text-slate-500">Le chef de classe n’a pas encore créé le groupe de discussion.</p>:<><div className="mt-3 max-h-64 space-y-2 overflow-y-auto rounded-xl bg-slate-50 p-3">{messages.map(m=><div key={m.id} className={'max-w-[90%] rounded-xl p-3 '+(m.sender_id===userId?'ml-auto bg-violet-100':'bg-white')}><div className="text-[10px] font-bold text-violet-700">{m.sender_id===userId?'Moi':'Membre de la classe'}</div><p className="mt-1 text-sm">{m.message}</p><small className="text-[10px] text-slate-400">{new Date(m.created_at).toLocaleString('fr-FR')}</small></div>)}{!messages.length&&<p className="py-4 text-center text-xs text-slate-400">Aucun message pour le moment.</p>}</div><form onSubmit={send} className="mt-3 flex gap-2"><input className="field" required maxLength={2000} value={message} onChange={e=>setMessage(e.target.value)} placeholder="Écrire un message…"/><button disabled={busy||!message.trim()} className="primary"><Send size={14}/> Envoyer</button></form></>}</section>
 }
 
-function ClassLeaderWorkspace({workspace,userEmail,onSignOut,language='fr'}) {
+function ClassLeaderWorkspace({workspace,userEmail,onSignOut,language='fr',onLanguageChange=()=>{}}) {
  const school=workspace.schools||{}, classLabel=workspace.class_label||'';
  const [students,setStudents]=useState([]),[attendance,setAttendance]=useState([]),[group,setGroup]=useState(null),[messages,setMessages]=useState([]);
  const [tab,setTab]=useState('attendance'),[groupName,setGroupName]=useState('Groupe de classe'),[message,setMessage]=useState('');
@@ -846,7 +846,7 @@ function ClassLeaderWorkspace({workspace,userEmail,onSignOut,language='fr'}) {
  }
  const count=status=>attendance.filter(a=>a.status===status).length;
  return <div className="min-h-screen bg-[#f4f6fb] text-slate-900" dir={language==='ar'?'rtl':'ltr'}>
-  <header className="sticky top-0 z-20 flex items-center justify-between border-b bg-white px-4 py-3 md:px-8"><div><div className="text-[10px] font-bold uppercase tracking-widest text-violet-600">LUMO SCHOOL · CHEF DE CLASSE</div><h1 className="text-lg font-black">{school.name} · {classLabel}</h1></div><div className="flex items-center gap-3"><span className="hidden text-xs text-slate-500 sm:block">{userEmail}</span><button onClick={onSignOut} className="secondary"><LogOut size={15}/> Déconnexion</button></div></header>
+  <header className="sticky top-0 z-20 flex items-center justify-between border-b bg-white px-4 py-3 md:px-8"><div><div className="text-[10px] font-bold uppercase tracking-widest text-violet-600">LUMO SCHOOL · CHEF DE CLASSE</div><h1 className="text-lg font-black">{school.name} · {classLabel}</h1></div><div className="flex items-center gap-3"><span className="hidden text-xs text-slate-500 sm:block">{userEmail}</span><select aria-label="Langue de l’application" value={language} onChange={e=>onLanguageChange(e.target.value)} className="rounded-xl border border-slate-200 bg-white px-2 py-2 text-xs"><option value="fr">FR</option><option value="en">EN</option><option value="ar">AR</option><option value="es">ES</option><option value="pt">PT</option></select><button onClick={onSignOut} className="secondary"><LogOut size={15}/> Déconnexion</button></div></header>
   <main className="mx-auto max-w-6xl p-4 md:p-8">
    <div className="lumo-dashboard-hero rounded-3xl p-6 text-white"><div className="text-xs font-bold uppercase tracking-widest text-violet-200">Espace chef de classe</div><h2 className="mt-2 text-2xl font-black">Bienvenue dans {classLabel}</h2><p className="mt-2 text-sm text-slate-300">Gestion des présences et communication de ta classe. Aucun accès aux notes ou aux finances.</p></div>
    {error&&<div className="mt-4 rounded-xl bg-rose-50 p-3 text-sm text-rose-700">{error}</div>}{notice&&<div className="mt-4 rounded-xl bg-emerald-50 p-3 text-sm text-emerald-700">{notice}</div>}
@@ -858,7 +858,7 @@ function ClassLeaderWorkspace({workspace,userEmail,onSignOut,language='fr'}) {
  </div>
 }
 
-function TeacherWorkspace({workspace,userEmail,onSignOut,language='fr'}) {
+function TeacherWorkspace({workspace,userEmail,onSignOut,language='fr',onLanguageChange=()=>{}}) {
   const school=workspace.schools||{}
   const [userId,setUserId]=useState('')
   const [assignments,setAssignments]=useState([])
