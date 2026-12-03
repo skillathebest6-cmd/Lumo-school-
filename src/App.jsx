@@ -37,6 +37,8 @@ export default function App() {
   const [showConfirmPassword, setShowConfirmPassword] = useState(false)
   const [signIn, setSignIn] = useState({ email: '', password: '' })
   const [signUp, setSignUp] = useState({ fullName: '', email: '', password: '', confirmPassword: '', schoolName: '', licenseCode: '' })
+  const [schoolWorkspace, setSchoolWorkspace] = useState(null)
+  const [schoolWorkspaceLoading, setSchoolWorkspaceLoading] = useState(false)
 
   const platformRole = session?.user?.app_metadata?.platform_role
   const isFounder = platformRole === 'founder' || platformRole === 'super_admin'
@@ -76,6 +78,25 @@ export default function App() {
   }, [])
 
   useEffect(() => { if (isPlatformAdmin) loadData() }, [isPlatformAdmin, loadData])
+  useEffect(() => {
+    if (!session || isPlatformAdmin) { setSchoolWorkspace(null); return }
+    let alive = true
+    setSchoolWorkspaceLoading(true)
+    supabase.from('school_memberships')
+      .select('role,schools(name,license_expires_at,status)')
+      .eq('user_id', session.user.id)
+      .eq('is_active', true)
+      .limit(1)
+      .maybeSingle()
+      .then(({ data, error: e }) => {
+        if (!alive) return
+        if (e) setError(e.message)
+        setSchoolWorkspace(data || null)
+        setSchoolWorkspaceLoading(false)
+      })
+    return () => { alive = false }
+  }, [session, isPlatformAdmin])
+
 
   const filteredSchools = useMemo(() => schools.filter(s => (s.name + ' ' + s.slug + ' ' + (s.email || '')).toLowerCase().includes(search.toLowerCase())), [schools, search])
   const activeLicenses = licenses.filter(x => x.status === 'available' || x.status === 'assigned').length
@@ -233,7 +254,22 @@ export default function App() {
       </div></section>
     </div>
   </div>
-  if (!isPlatformAdmin) return <Centered><Panel><div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-amber-50 text-amber-600"><ShieldCheck size={28}/></div><h1 className="mt-5 text-2xl font-black">Accès administrateur non autorisé</h1><p className="mt-2 text-sm text-slate-500">Le compte <strong>{userEmail}</strong> est connecté, mais aucun rôle de plateforme autorisé ne lui est attribué. Le Fondateur et l’administrateur de plateforme sont deux rôles distincts.</p><div className="mt-5 rounded-xl bg-slate-50 p-4 text-sm text-slate-600">Les rôles Fondateur et Administrateur plateforme sont attribués uniquement par une procédure administrative sécurisée. Ne place jamais un rôle privilégié dans User Metadata.</div><button onClick={handleSignOut} className="secondary mt-5 w-full"><LogOut size={16}/> Se déconnecter</button><Alerts error={error}/></Panel></Centered>
+  if (!isPlatformAdmin) return <Centered><Panel>
+    <Logo/>
+    {schoolWorkspaceLoading ? <div className="py-10 text-center text-sm text-slate-500">Chargement de votre espace scolaire…</div> : schoolWorkspace?.schools ? <>
+      <div className="mt-7 flex h-14 w-14 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-600"><School size={28}/></div>
+      <p className="mt-5 text-xs font-bold uppercase tracking-widest text-emerald-700">Établissement activé</p>
+      <h1 className="mt-2 text-2xl font-black">{schoolWorkspace.schools.name}</h1>
+      <p className="mt-2 text-sm text-slate-500">Votre établissement est bien associé à ce compte. Vous êtes connecté en tant que <strong>{schoolWorkspace.role}</strong>.</p>
+      <div className="mt-5 rounded-xl bg-slate-50 p-4 text-sm text-slate-600"><div className="flex justify-between"><span>Statut</span><strong>{schoolWorkspace.schools.status}</strong></div><div className="mt-2 flex justify-between"><span>Licence valable jusqu’au</span><strong>{date(schoolWorkspace.schools.license_expires_at)}</strong></div></div>
+      <p className="mt-4 text-xs leading-relaxed text-slate-500">L’activation est terminée. Les modules de gestion scolaire seront accessibles depuis cet espace au fur et à mesure de leur mise en service.</p>
+    </> : <>
+      <div className="mt-7 flex h-14 w-14 items-center justify-center rounded-2xl bg-amber-50 text-amber-600"><ShieldCheck size={28}/></div>
+      <h1 className="mt-5 text-2xl font-black">Aucun établissement associé</h1>
+      <p className="mt-2 text-sm text-slate-500">Le compte <strong>{userEmail}</strong> n’est pas encore associé à une école active. Déconnectez-vous puis utilisez « Créer mon école » avec un code de licence valide, ou contactez le Fondateur si votre code a déjà été utilisé.</p>
+    </>}
+    <button onClick={handleSignOut} className="secondary mt-5 w-full"><LogOut size={16}/> Se déconnecter</button><Alerts error={error}/>
+  </Panel></Centered>
 
   const nav = [
     { id: 'overview', label: 'Vue générale', icon: LayoutDashboard },
