@@ -31,6 +31,8 @@ create table public.students (
 );
 create index students_school_idx on public.students(school_id);
 
+alter table public.students add constraint students_id_school_unique unique (id, school_id);
+
 create table public.parent_student_links (
   id uuid primary key default gen_random_uuid(),
   school_id uuid not null references public.schools(id) on delete cascade,
@@ -38,7 +40,9 @@ create table public.parent_student_links (
   student_id uuid not null references public.students(id) on delete cascade,
   relationship text,
   created_at timestamptz not null default now(),
-  unique(parent_user_id, student_id)
+  unique(parent_user_id, student_id),
+  constraint parent_link_student_school_fk
+    foreign key (student_id, school_id) references public.students(id, school_id) on delete cascade
 );
 
 create table public.teacher_assignments (
@@ -206,7 +210,9 @@ with check (public.is_platform_admin() or public.has_school_role(school_id, arra
 create policy "school_members_read_teacher_assignments"
 on public.teacher_assignments for select to authenticated
 using (public.is_platform_admin()
-  or public.has_school_role(school_id, array['director','teacher']::public.school_role[]));
+  or public.has_school_role(school_id, array['director']::public.school_role[])
+  or (public.has_school_role(school_id, array['teacher']::public.school_role[])
+      and teacher_user_id = (select auth.uid())));
 create policy "director_manage_teacher_assignments"
 on public.teacher_assignments for all to authenticated
 using (public.is_platform_admin() or public.has_school_role(school_id, array['director']::public.school_role[]))
