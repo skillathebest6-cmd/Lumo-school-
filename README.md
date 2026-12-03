@@ -1,15 +1,35 @@
-# LUMO SCHOOL — prototype 0.1
+# LUMO SCHOOL
 
-Prototype frontend React + Vite + Tailwind CSS pour une plateforme SaaS multi-écoles, en français, anglais et arabe.
+Plateforme SaaS de gestion scolaire multi-établissements, prévue en français, anglais et arabe.
 
-## Démarrer en local
-- Installer Node.js
-- `npm install`
-- `npm run dev`
-- `npm run build`
+## État du projet
 
-## Déployer sur Vercel
-Importer le dépôt GitHub dans Vercel. Framework : Vite. Build command : `npm run build`. Output directory : `dist`.
+Le dépôt contient actuellement un prototype frontend et une première fondation technique Supabase sur la branche `feat/platform-foundation`.
 
-## Important
-Cette version est un prototype frontend. Les données de démonstration des élèves sont stockées dans le navigateur (localStorage). Il n'y a pas encore d'authentification réelle, de base de données distante, de séparation sécurisée des écoles, de gestion des rôles, d'abonnements ou de paiements. Ne pas utiliser avec des données scolaires réelles avant l'ajout du backend et des contrôles de sécurité.
+- Client Supabase initialisé via variables d'environnement.
+- Schéma initial multi-écoles : profils, établissements, adhésions et licences.
+- Politiques RLS de base pour isoler les établissements.
+- Durées de licence prévues : 3, 6 et 9 mois.
+- Les paiements électroniques (Stripe / Chariow) sont volontairement reportés.
+
+## Développement
+
+```bash
+npm install
+npm run dev
+npm run build
+```
+
+## Configuration Supabase
+
+Voir [docs/FOUNDATION.md](docs/FOUNDATION.md) et appliquer la migration `supabase/migrations/0001_platform_foundation.sql` depuis le SQL Editor de Supabase.
+
+Copier `.env.example` vers `.env.local` pour le développement local, puis renseigner :
+- `VITE_SUPABASE_URL`
+- `VITE_SUPABASE_ANON_KEY`
+
+Ne jamais exposer une clé `service_role` dans le navigateur ou dans une variable `VITE_`.
+
+## Sécurité et limites
+
+Cette livraison n'est pas une version de production. L'interface actuelle utilise encore des données de démonstration dans le navigateur. Les écrans de connexion, le parcours d'inscription d'une école, les fonctions serveur de génération/activation des licences, les permissions détaillées et les modules scolaires restent à développer et tester. Ne pas saisir de données scolaires réelles avant validation complète de l'authentification, de la séparation multi-tenant et des règles RLS.
