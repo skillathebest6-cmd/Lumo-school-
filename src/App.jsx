@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { supabase, isSupabaseConfigured } from './lib/supabase'
+import { translateLumoText } from './i18n'
 import { LayoutDashboard, School, KeyRound, Users, LogOut, Plus, RefreshCw, Search, Copy, CheckCircle2, AlertCircle, Menu, X, GraduationCap, ShieldCheck, Clock3, Globe2, Eye, EyeOff, ArrowRight, Sparkles, BookOpen, LockKeyhole, Mail, UserRound, Send, Bot, Wallet, Printer, Download, Camera, TrendingUp, CalendarCheck, BookMarked, ImagePlus, Video, VideoOff, Mic, MicOff, PhoneOff, PhoneCall, CalendarDays } from 'lucide-react'
 
 const unitTemplates = [
@@ -87,6 +88,31 @@ export default function App() {
   const [pendingJoinCode,setPendingJoinCode] = useState(()=>typeof window!=='undefined'?(window.sessionStorage.getItem('lumo_pending_invite')||''):'')
 
   useEffect(()=>{try{localStorage.setItem('lumo_language',lang)}catch{}},[lang])
+  useEffect(()=>{
+    if(typeof document==='undefined') return
+    const applyLanguage=()=>{
+      document.documentElement.lang=lang
+      document.documentElement.dir=lang==='ar'?'rtl':'ltr'
+      const walker=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT)
+      const nodes=[]
+      while(walker.nextNode()) nodes.push(walker.currentNode)
+      nodes.forEach(node=>{
+        const original=node.nodeValue
+        const translated=translateLumoText(original,lang)
+        if(translated!==original) node.nodeValue=translated
+      })
+      document.querySelectorAll('[placeholder],[title],[aria-label]').forEach(el=>{
+        ;['placeholder','title','aria-label'].forEach(attr=>{
+          const value=el.getAttribute(attr)
+          if(value){const translated=translateLumoText(value,lang);if(translated!==value)el.setAttribute(attr,translated)}
+        })
+      })
+    }
+    applyLanguage()
+    const observer=new MutationObserver(()=>applyLanguage())
+    observer.observe(document.body,{childList:true,subtree:true,characterData:true})
+    return()=>observer.disconnect()
+  },[lang])
 
   const platformRole = session?.user?.app_metadata?.platform_role
   const isFounder = platformRole === 'founder' || platformRole === 'super_admin'
@@ -442,7 +468,7 @@ export default function App() {
       <div className="mt-auto rounded-2xl border border-white/10 bg-white/5 p-4"><div className="flex items-center gap-2 text-sm font-bold"><ShieldCheck size={17} className="text-cyan-300"/> {workspaceTitle}</div><p className="mt-2 break-all text-xs text-slate-400">{userEmail}</p><p className="mt-3 text-[10px] text-slate-500">{isFounder ? "Autorité du Fondateur" : "Accès opérationnel délégué"} · Tous établissements</p></div>
     </aside>
     <main className="min-w-0 flex-1">
-      <header className="lumo-topbar sticky top-0 z-20 flex items-center justify-between px-4 py-4 backdrop-blur md:px-8"><div className="flex items-center gap-3"><button className="md:hidden" onClick={()=>setMobileNav(true)}><Menu/></button><div><div className="text-xs text-slate-400">LUMO SCHOOL / {workspaceTitle}</div><h1 className="text-lg font-extrabold">{pageTitle}</h1></div></div><div className="flex items-center gap-2"><select aria-label="Langue" value={lang} onChange={e=>setLang(e.target.value)} className="rounded-xl border border-slate-200 bg-white px-2 py-2 text-xs"><option value="fr">FR</option><option value="en">EN</option><option value="ar">AR</option></select><button onClick={loadData} className="icon-btn" title="Actualiser"><RefreshCw size={17}/></button><button onClick={handleSignOut} className="icon-btn" title="Déconnexion"><LogOut size={17}/></button></div></header>
+      <header className="lumo-topbar sticky top-0 z-20 flex items-center justify-between px-4 py-4 backdrop-blur md:px-8"><div className="flex items-center gap-3"><button className="md:hidden" onClick={()=>setMobileNav(true)}><Menu/></button><div><div className="text-xs text-slate-400">LUMO SCHOOL / {workspaceTitle}</div><h1 className="text-lg font-extrabold">{pageTitle}</h1></div></div><div className="flex items-center gap-2"><select aria-label="Langue" value={lang} onChange={e=>setLang(e.target.value)} className="rounded-xl border border-slate-200 bg-white px-2 py-2 text-xs"><option value="fr">FR</option><option value="en">EN</option><option value="ar">AR</option><option value="es">ES</option><option value="pt">PT</option></select><button onClick={loadData} className="icon-btn" title="Actualiser"><RefreshCw size={17}/></button><button onClick={handleSignOut} className="icon-btn" title="Déconnexion"><LogOut size={17}/></button></div></header>
       <div className="mx-auto max-w-[1480px] p-4 md:p-8">
         <div className="mb-7 flex flex-col justify-between gap-3 sm:flex-row sm:items-end"><div><p className="text-xs font-bold uppercase tracking-[.18em] text-cyan-700">Centre de contrôle global</p><h2 className="mt-2 text-2xl font-black md:text-3xl">{page === 'overview' ? `Bienvenue, ${workspaceTitle}` : pageTitle}</h2><p className="mt-2 text-sm text-slate-500">Supervision sécurisée de l’écosystème scolaire.</p></div><div className="flex items-center gap-2 rounded-xl bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-700"><span className="h-2 w-2 rounded-full bg-emerald-500"/> Base Supabase connectée</div></div>
         <Alerts error={error} notice={notice}/>
@@ -1403,7 +1429,7 @@ function SchoolAdminWorkspace({workspace,userEmail,onSignOut,language='fr',onLan
     <main className="min-w-0 flex-1">
       <header className="lumo-topbar sticky top-0 z-30 flex items-center justify-between gap-3 px-4 py-3.5 md:px-8">
         <div className="flex min-w-0 items-center gap-3"><button className="md:hidden rounded-xl border border-slate-200 bg-white p-2" onClick={()=>setMobileNav(true)}><Menu size={19}/></button><div className="min-w-0"><div className="truncate text-[10px] font-semibold uppercase tracking-wider text-slate-400">LUMO SCHOOL <span className="px-1">/</span> {school.name}</div><h1 className="truncate text-lg font-black tracking-tight text-[#10213d]">{heading}</h1></div></div>
-        <div className="flex shrink-0 items-center gap-2"><select aria-label="Langue" value={language} onChange={e=>onLanguageChange(e.target.value)} className="rounded-xl border border-slate-200 bg-white px-2 py-2 text-xs"><option value="fr">FR</option><option value="en">EN</option><option value="ar">AR</option></select><span className="hidden rounded-full border border-emerald-100 bg-emerald-50 px-3 py-2 text-[10px] font-bold text-emerald-700 sm:inline-flex">● Licence active</span><button onClick={loadWorkspace} className="icon-btn" title="Actualiser"><RefreshCw size={16}/></button><div className="hidden h-9 w-9 place-items-center rounded-full bg-gradient-to-br from-violet-100 to-cyan-100 text-xs font-black text-[#233b5b] sm:grid">{userEmail.slice(0,1).toUpperCase()}</div></div>
+        <div className="flex shrink-0 items-center gap-2"><select aria-label="Langue" value={language} onChange={e=>onLanguageChange(e.target.value)} className="rounded-xl border border-slate-200 bg-white px-2 py-2 text-xs"><option value="fr">FR</option><option value="en">EN</option><option value="ar">AR</option><option value="es">ES</option><option value="pt">PT</option></select><span className="hidden rounded-full border border-emerald-100 bg-emerald-50 px-3 py-2 text-[10px] font-bold text-emerald-700 sm:inline-flex">● Licence active</span><button onClick={loadWorkspace} className="icon-btn" title="Actualiser"><RefreshCw size={16}/></button><div className="hidden h-9 w-9 place-items-center rounded-full bg-gradient-to-br from-violet-100 to-cyan-100 text-xs font-black text-[#233b5b] sm:grid">{userEmail.slice(0,1).toUpperCase()}</div></div>
       </header>
     <SchoolAnnouncementsFeed schoolId={school.id} role={workspace.role}/>
       <div className="mx-auto max-w-[1500px] p-4 md:p-7">
