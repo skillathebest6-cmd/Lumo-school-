@@ -333,6 +333,8 @@ export default function App() {
   </div>
   if (!isPlatformAdmin) {
     if (schoolWorkspace?.schools && schoolWorkspace.role==='teacher') return <TeacherWorkspace workspace={schoolWorkspace} userEmail={userEmail} onSignOut={handleSignOut} language={lang}/>
+    if (schoolWorkspace?.schools && schoolWorkspace.role==='accountant') return <AccountantWorkspace workspace={schoolWorkspace} userEmail={userEmail} onSignOut={handleSignOut} language={lang}/>
+    if (schoolWorkspace?.schools && ['director','deputy_director','general_secretary'].includes(schoolWorkspace.role)) return <LeadershipWorkspace workspace={schoolWorkspace} userEmail={userEmail} onSignOut={handleSignOut} language={lang}/>
     if (schoolWorkspace?.schools) return <SchoolAdminWorkspace workspace={schoolWorkspace} userEmail={userEmail} onSignOut={handleSignOut} language={lang}/>
     return <Centered><Panel>
       <Logo/>
@@ -443,6 +445,91 @@ function Empty({children}) { return <div className="py-10 text-center text-sm te
 function SchoolTable({rows}) { return rows.length?<div className="overflow-x-auto"><table className="w-full min-w-[620px] text-left text-sm"><thead><tr className="border-b text-[11px] uppercase tracking-wide text-slate-400"><th className="px-3 py-3">Établissement</th><th className="px-3 py-3">Contact</th><th className="px-3 py-3">Statut</th><th className="px-3 py-3">Créé le</th></tr></thead><tbody>{rows.map(s=><tr key={s.id} className="border-b border-slate-100 last:border-0"><td className="px-3 py-4"><div className="font-bold">{s.name}</div><div className="text-xs text-slate-400">{s.slug}</div></td><td className="px-3 py-4 text-xs text-slate-500">{s.email||s.phone||'—'}</td><td className="px-3 py-4"><span className="rounded-full bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-700">{s.status}</span></td><td className="px-3 py-4 text-xs text-slate-500">{date(s.created_at)}</td></tr>)}</tbody></table></div>:<Empty>Aucun établissement enregistré.</Empty> }
 function LicenseTable({rows,schoolName}) { return rows.length?<div className="overflow-x-auto"><table className="w-full min-w-[560px] text-left text-sm"><thead><tr className="border-b text-[11px] uppercase tracking-wide text-slate-400"><th className="px-3 py-3">Durée</th><th className="px-3 py-3">Établissement</th><th className="px-3 py-3">Statut</th><th className="px-3 py-3">Créé le</th><th className="px-3 py-3">Expiration</th></tr></thead><tbody>{rows.map(x=><tr key={x.id} className="border-b border-slate-100 last:border-0"><td className="px-3 py-4 font-bold">{x.duration_months} mois</td><td className="px-3 py-4 text-xs">{schoolName(x.school_id)}</td><td className="px-3 py-4 text-xs">{x.status}</td><td className="px-3 py-4 text-xs text-slate-500">{date(x.created_at)}</td><td className="px-3 py-4 text-xs text-slate-500">{date(x.expires_at)}</td></tr>)}</tbody></table></div>:<Empty>Aucune licence générée pour le moment.</Empty> }
 
+
+function AccountantWorkspace({workspace,userEmail,onSignOut,language='fr'}) {
+  const school=workspace.schools||{}
+  const [students,setStudents]=useState([])
+  const [payments,setPayments]=useState([])
+  const [selected,setSelected]=useState('')
+  const [amount,setAmount]=useState('')
+  const [busy,setBusy]=useState(false)
+  const [error,setError]=useState('')
+  const [notice,setNotice]=useState('')
+  const load=useCallback(async()=>{
+    const [s,p]=await Promise.all([
+      supabase.from('students').select('id,first_name,last_name,student_number,class_label,registration_fee,status').eq('school_id',school.id).eq('status','active').order('last_name'),
+      supabase.from('student_payments').select('id,student_id,receipt_number,amount,currency_code,payment_method,created_at').eq('school_id',school.id).order('created_at',{ascending:false}).limit(500)
+    ])
+    if(s.error||p.error){setError(s.error?.message||p.error?.message);return}
+    setStudents(s.data||[]);setPayments(p.data||[])
+  },[school.id])
+  useEffect(()=>{load()},[load])
+  const paid=id=>payments.filter(p=>p.student_id===id).reduce((n,p)=>n+Number(p.amount||0),0)
+  const fee=students.reduce((n,s)=>n+Number(s.registration_fee||0),0)
+  const collected=payments.reduce((n,p)=>n+Number(p.amount||0),0)
+  const outstanding=students.reduce((n,s)=>n+Math.max(0,Number(s.registration_fee||0)-paid(s.id)),0)
+  async function collect(e){
+    e.preventDefault();setError('');setNotice('')
+    const student=students.find(s=>s.id===selected),value=Number(amount)
+    if(!student||!Number.isFinite(value)||value<=0){setError('Choisis un élève et saisis un montant valide.');return}
+    const remaining=Math.max(0,Number(student.registration_fee||0)-paid(student.id))
+    if(value>remaining){setError('Le versement dépasse le solde de cet élève.');return}
+    setBusy(true)
+    try{
+      const {data:userData}=await supabase.auth.getUser()
+      const {error:e}=await supabase.from('student_payments').insert({school_id:school.id,student_id:student.id,receipt_number:'LUMO-'+Date.now().toString(36).toUpperCase(),amount:value,currency_code:school.currency_code||'GNF',payment_method:'cash',payment_type:'registration',description:'Règlement des frais scolaires',received_by:userData.user.id})
+      if(e)throw e
+      setNotice('Versement enregistré.')
+      setAmount('');await load()
+    }catch(err){setError(err.message||'Encaissement impossible.')}finally{setBusy(false)}
+  }
+  const fmt=n=>{try{return new Intl.NumberFormat('fr-FR',{style:'currency',currency:school.currency_code||'GNF',maximumFractionDigits:0}).format(n)}catch{return Number(n||0).toLocaleString('fr-FR')+' '+(school.currency_code||'GNF')}}
+  return <div className="min-h-screen bg-[#f4f6fb] p-4 md:p-8" dir={language==='ar'?'rtl':'ltr'}><div className="mx-auto max-w-7xl"><header className="mb-6 flex items-center justify-between"><div><div className="text-[10px] font-black uppercase tracking-widest text-emerald-700">LUMO SCHOOL · ESPACE COMPTABLE</div><h1 className="text-2xl font-black">{school.name}</h1><p className="mt-1 text-xs text-slate-500">{userEmail}</p></div><button onClick={onSignOut} className="secondary"><LogOut size={15}/> Déconnexion</button></header>
+    {error&&<div className="mb-4 rounded-xl bg-rose-50 p-3 text-sm text-rose-700">{error}</div>}{notice&&<div className="mb-4 rounded-xl bg-emerald-50 p-3 text-sm text-emerald-700">{notice}</div>}
+    <div className="grid gap-4 sm:grid-cols-3"><div className="lumo-panel"><div className="text-xs text-slate-500">Total attendu</div><strong className="mt-2 block text-2xl font-black">{fmt(fee)}</strong></div><div className="lumo-panel"><div className="text-xs text-slate-500">Total encaissé</div><strong className="mt-2 block text-2xl font-black text-emerald-700">{fmt(collected)}</strong></div><div className="lumo-panel"><div className="text-xs text-slate-500">Reste à recouvrer</div><strong className="mt-2 block text-2xl font-black text-rose-600">{fmt(outstanding)}</strong></div></div>
+    <div className="mt-5 grid gap-5 xl:grid-cols-[.8fr_1.2fr]"><section className="lumo-panel"><h2 className="font-black">Enregistrer un versement</h2><form onSubmit={collect} className="mt-4 space-y-3"><Field label="Élève"><select required className="field" value={selected} onChange={e=>setSelected(e.target.value)}><option value="">Sélectionner</option>{students.filter(st=>Number(st.registration_fee)>paid(st.id)).map(st=><option key={st.id} value={st.id}>{st.first_name} {st.last_name} · solde {fmt(Number(st.registration_fee)-paid(st.id))}</option>)}</select></Field><Field label={'Montant ('+(school.currency_code||'GNF')+')'}><input required min="1" type="number" className="field" value={amount} onChange={e=>setAmount(e.target.value)}/></Field><button disabled={busy} className="primary w-full">{busy?'Enregistrement…':'Valider le versement'}</button></form></section>
+    <section className="lumo-panel"><h2 className="font-black">Journal des paiements</h2><div className="mt-4 overflow-x-auto"><table className="w-full min-w-[520px] text-left text-sm"><thead><tr className="border-b text-[10px] uppercase text-slate-400"><th className="py-3">Référence</th><th>Élève</th><th>Date</th><th>Montant</th></tr></thead><tbody>{payments.slice(0,50).map(p=>{const st=students.find(x=>x.id===p.student_id);return <tr key={p.id} className="border-b border-slate-100"><td className="py-3 text-xs font-bold text-emerald-700">{p.receipt_number}</td><td>{st?st.first_name+' '+st.last_name:'Élève'}</td><td className="text-xs text-slate-500">{date(p.created_at)}</td><td className="font-bold">{fmt(p.amount)}</td></tr>})}</tbody></table></div></section></div>
+  </div></div>
+}
+
+function LeadershipWorkspace({workspace,userEmail,onSignOut,language='fr'}) {
+  const school=workspace.schools||{}
+  const isSecretary=workspace.role==='general_secretary'
+  const [units,setUnits]=useState([])
+  const [students,setStudents]=useState([])
+  const [grades,setGrades]=useState([])
+  const [attendance,setAttendance]=useState([])
+  const [selectedUnit,setSelectedUnit]=useState('all')
+  const [error,setError]=useState('')
+  const load=useCallback(async()=>{
+    const {data:userData,error:userError}=await supabase.auth.getUser()
+    if(userError){setError(userError.message);return}
+    const uid=userData.user?.id
+    const membership=await supabase.from('school_unit_memberships').select('unit_id,role').eq('school_id',school.id).eq('user_id',uid).eq('is_active',true)
+    if(membership.error){setError(membership.error.message);return}
+    const ids=(membership.data||[]).map(x=>x.unit_id)
+    const [u,s,g,a]=await Promise.all([
+      supabase.from('school_units').select('id,name,level').eq('school_id',school.id),
+      isSecretary?supabase.from('students').select('id,first_name,last_name,student_number,class_label,unit_id,status').eq('school_id',school.id):ids.length?supabase.from('students').select('id,first_name,last_name,student_number,class_label,unit_id,status').eq('school_id',school.id).in('unit_id',ids):Promise.resolve({data:[],error:null}),
+      supabase.from('student_assessments').select('id,student_id,subject,score,max_score,assessment_date').eq('school_id',school.id).limit(500),
+      supabase.from('student_attendance').select('id,student_id,attendance_date,status').eq('school_id',school.id).limit(500)
+    ])
+    for(const x of [u,s,g,a])if(x.error){setError(x.error.message);return}
+    setUnits(u.data||[]);setStudents(s.data||[]);setGrades(g.data||[]);setAttendance(a.data||[])
+  },[school.id,isSecretary])
+  useEffect(()=>{load()},[load])
+  const visible=students.filter(s=>selectedUnit==='all'||s.unit_id===selectedUnit)
+  const average=grades.length?Math.round(grades.reduce((n,g)=>n+(Number(g.score)/Math.max(1,Number(g.max_score)))*100,0)/grades.length):0
+  const today=new Date().toISOString().slice(0,10)
+  const todayAttendance=attendance.filter(a=>a.attendance_date===today)
+  return <div className="min-h-screen bg-[#f4f6fb] p-4 md:p-8" dir={language==='ar'?'rtl':'ltr'}><div className="mx-auto max-w-7xl"><header className="mb-6 flex items-center justify-between"><div><div className="text-[10px] font-black uppercase tracking-widest text-cyan-700">LUMO SCHOOL · {isSecretary?'SECRÉTARIAT GÉNÉRAL':'DIRECTION'}</div><h1 className="text-2xl font-black">{school.name}</h1><p className="mt-1 text-xs text-slate-500">{userEmail}</p></div><button onClick={onSignOut} className="secondary"><LogOut size={15}/> Déconnexion</button></header>
+    {error&&<div className="mb-4 rounded-xl bg-rose-50 p-3 text-sm text-rose-700">{error}</div>}
+    <div className="lumo-dashboard-hero rounded-3xl p-6 text-white"><div className="text-xs font-bold uppercase tracking-widest text-cyan-200">{isSecretary?'Administration scolaire':'Pilotage de votre unité'}</div><h2 className="mt-2 text-2xl font-black">{isSecretary?'Suivi administratif':'Vue de direction'}</h2><p className="mt-2 text-sm text-slate-300">{isSecretary?'Suivi des dossiers et des activités scolaires.':'Vous accédez uniquement aux élèves rattachés à votre unité.'}</p></div>
+    <div className="mt-5 grid gap-4 sm:grid-cols-3"><div className="lumo-panel"><div className="text-xs text-slate-500">Élèves visibles</div><strong className="mt-2 block text-3xl font-black">{visible.length}</strong></div><div className="lumo-panel"><div className="text-xs text-slate-500">Moyenne des évaluations</div><strong className="mt-2 block text-3xl font-black">{average}%</strong></div><div className="lumo-panel"><div className="text-xs text-slate-500">Pointages aujourd’hui</div><strong className="mt-2 block text-3xl font-black">{todayAttendance.length}</strong></div></div>
+    {!isSecretary&&<div className="mt-5 flex flex-wrap gap-2"><button onClick={()=>setSelectedUnit('all')} className={'rounded-full px-3 py-2 text-xs font-bold '+(selectedUnit==='all'?'bg-violet-700 text-white':'bg-white')}>Toutes mes unités</button>{units.filter(u=>students.some(s=>s.unit_id===u.id)).map(u=><button key={u.id} onClick={()=>setSelectedUnit(u.id)} className={'rounded-full px-3 py-2 text-xs font-bold '+(selectedUnit===u.id?'bg-violet-700 text-white':'bg-white')}>{u.name}</button>)}</div>}
+    <section className="lumo-panel mt-5"><h2 className="font-black">Registre des élèves</h2><div className="mt-3 overflow-x-auto"><table className="w-full min-w-[540px] text-left text-sm"><thead><tr className="border-b text-[10px] uppercase text-slate-400"><th className="py-3">Élève</th><th>Matricule</th><th>Classe</th><th>Statut</th></tr></thead><tbody>{visible.map(st=><tr key={st.id} className="border-b border-slate-100"><td className="py-3 font-bold">{st.first_name} {st.last_name}</td><td className="text-xs text-slate-500">{st.student_number}</td><td>{st.class_label||'—'}</td><td>{st.status}</td></tr>)}</tbody></table></div></section>
+  </div></div>
+}
 
 function TeacherWorkspace({workspace,userEmail,onSignOut,language='fr'}) {
   const school=workspace.schools||{}
