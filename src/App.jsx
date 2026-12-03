@@ -197,8 +197,18 @@ export default function App() {
     try{
       const email=joinForm.email.trim().toLowerCase()
       const {data,error:signupError}=await supabase.auth.signUp({email,password:joinForm.password,options:{data:{full_name:joinForm.fullName.trim()}}})
-      if(signupError)throw signupError
-      if(!data.session){
+      if(signupError){
+        if(signupError.code!=='user_already_exists')throw signupError
+        const {data:loginData,error:loginError}=await supabase.auth.signInWithPassword({email,password:joinForm.password})
+        if(loginError)throw new Error('Ce compte existe déjà. Vérifie son mot de passe dans Connexion, puis réessaie avec le code.')
+        setSession(loginData.session)
+        const {error:redeemError}=await supabase.rpc('redeem_school_invitation',{p_code:joinForm.accessCode.trim().toUpperCase()})
+        if(redeemError)throw redeemError
+        const {data:membership,error:membershipError}=await supabase.from('school_memberships').select('role,schools(id,name,license_expires_at,status,currency_code)').eq('user_id',loginData.user.id).eq('is_active',true).limit(1).maybeSingle()
+        if(membershipError)throw membershipError
+        setSchoolWorkspace(membership||null)
+        setNotice('Compte connecté et rattaché à l’établissement avec le rôle attribué.')
+      }else if(!data.session){
         setPendingJoinCode(joinForm.accessCode.trim().toUpperCase());window.sessionStorage.setItem('lumo_pending_invite',joinForm.accessCode.trim().toUpperCase())
         setSignIn({email,password:''})
         setAuthMode('login')
