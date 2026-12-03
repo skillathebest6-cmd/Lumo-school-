@@ -333,6 +333,7 @@ export default function App() {
   </div>
   if (!isPlatformAdmin) {
     if (schoolWorkspace?.schools && schoolWorkspace.role==='teacher') return <TeacherWorkspace workspace={schoolWorkspace} userEmail={userEmail} onSignOut={handleSignOut} language={lang}/>
+    if (schoolWorkspace?.schools && ['student','parent'].includes(schoolWorkspace.role)) return <StudentParentWorkspace workspace={schoolWorkspace} userEmail={userEmail} onSignOut={handleSignOut} language={lang}/>
     if (schoolWorkspace?.schools && schoolWorkspace.role==='accountant') return <AccountantWorkspace workspace={schoolWorkspace} userEmail={userEmail} onSignOut={handleSignOut} language={lang}/>
     if (schoolWorkspace?.schools && ['director','deputy_director','general_secretary'].includes(schoolWorkspace.role)) return <LeadershipWorkspace workspace={schoolWorkspace} userEmail={userEmail} onSignOut={handleSignOut} language={lang}/>
     if (schoolWorkspace?.schools) return <SchoolAdminWorkspace workspace={schoolWorkspace} userEmail={userEmail} onSignOut={handleSignOut} language={lang}/>
@@ -445,6 +446,55 @@ function Empty({children}) { return <div className="py-10 text-center text-sm te
 function SchoolTable({rows}) { return rows.length?<div className="overflow-x-auto"><table className="w-full min-w-[620px] text-left text-sm"><thead><tr className="border-b text-[11px] uppercase tracking-wide text-slate-400"><th className="px-3 py-3">Établissement</th><th className="px-3 py-3">Contact</th><th className="px-3 py-3">Statut</th><th className="px-3 py-3">Créé le</th></tr></thead><tbody>{rows.map(s=><tr key={s.id} className="border-b border-slate-100 last:border-0"><td className="px-3 py-4"><div className="font-bold">{s.name}</div><div className="text-xs text-slate-400">{s.slug}</div></td><td className="px-3 py-4 text-xs text-slate-500">{s.email||s.phone||'—'}</td><td className="px-3 py-4"><span className="rounded-full bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-700">{s.status}</span></td><td className="px-3 py-4 text-xs text-slate-500">{date(s.created_at)}</td></tr>)}</tbody></table></div>:<Empty>Aucun établissement enregistré.</Empty> }
 function LicenseTable({rows,schoolName}) { return rows.length?<div className="overflow-x-auto"><table className="w-full min-w-[560px] text-left text-sm"><thead><tr className="border-b text-[11px] uppercase tracking-wide text-slate-400"><th className="px-3 py-3">Durée</th><th className="px-3 py-3">Établissement</th><th className="px-3 py-3">Statut</th><th className="px-3 py-3">Créé le</th><th className="px-3 py-3">Expiration</th></tr></thead><tbody>{rows.map(x=><tr key={x.id} className="border-b border-slate-100 last:border-0"><td className="px-3 py-4 font-bold">{x.duration_months} mois</td><td className="px-3 py-4 text-xs">{schoolName(x.school_id)}</td><td className="px-3 py-4 text-xs">{x.status}</td><td className="px-3 py-4 text-xs text-slate-500">{date(x.created_at)}</td><td className="px-3 py-4 text-xs text-slate-500">{date(x.expires_at)}</td></tr>)}</tbody></table></div>:<Empty>Aucune licence générée pour le moment.</Empty> }
 
+
+function StudentParentWorkspace({workspace,userEmail,onSignOut,language='fr'}) {
+  const school=workspace.schools||{}
+  const isParent=workspace.role==='parent'
+  const [students,setStudents]=useState([])
+  const [grades,setGrades]=useState([])
+  const [attendance,setAttendance]=useState([])
+  const [homework,setHomework]=useState([])
+  const [error,setError]=useState('')
+  const load=useCallback(async()=>{
+    setError('')
+    try{
+      const {data:userData,error:userError}=await supabase.auth.getUser()
+      if(userError)throw userError
+      const uid=userData.user?.id
+      let studentIds=[]
+      if(isParent){
+        const {data:links,error:linkError}=await supabase.from('parent_student_links').select('student_id').eq('school_id',school.id).eq('parent_user_id',uid)
+        if(linkError)throw linkError
+        studentIds=(links||[]).map(x=>x.student_id)
+      }
+      const query=supabase.from('students').select('id,first_name,last_name,student_number,class_label,unit_id,status,date_of_birth').eq('school_id',school.id)
+      const result=isParent?(studentIds.length?await query.in('id',studentIds):{data:[],error:null}):await query.eq('profile_id',uid)
+      if(result.error)throw result.error
+      const rows=result.data||[]
+      setStudents(rows)
+      const ids=rows.map(x=>x.id),classes=[...new Set(rows.map(x=>x.class_label).filter(Boolean))]
+      if(!ids.length){setGrades([]);setAttendance([]);setHomework([]);return}
+      const [g,a,h]=await Promise.all([
+        supabase.from('student_assessments').select('id,student_id,subject,assessment_name,score,max_score,assessment_date,remarks').eq('school_id',school.id).in('student_id',ids).order('assessment_date',{ascending:false}),
+        supabase.from('student_attendance').select('id,student_id,attendance_date,status,reason').eq('school_id',school.id).in('student_id',ids).order('attendance_date',{ascending:false}).limit(100),
+        supabase.from('school_homework').select('id,class_label,subject_label,title,instructions,due_date,created_at').eq('school_id',school.id).in('class_label',classes).order('created_at',{ascending:false}).limit(100)
+      ])
+      for(const x of [g,a,h])if(x.error)throw x.error
+      setGrades(g.data||[]);setAttendance(a.data||[]);setHomework(h.data||[])
+    }catch(err){setError(err.message||'Impossible de charger votre espace.')}
+  },[school.id,isParent])
+  useEffect(()=>{load()},[load])
+  const fmtDate=v=>v?date(v):'—'
+  return <div className="min-h-screen bg-[#f4f6fb] p-4 md:p-8" dir={language==='ar'?'rtl':'ltr'}><div className="mx-auto max-w-6xl"><header className="mb-6 flex items-center justify-between"><div><div className="text-[10px] font-black uppercase tracking-widest text-cyan-700">LUMO SCHOOL · {isParent?'ESPACE PARENT':'ESPACE ÉLÈVE'}</div><h1 className="text-2xl font-black">{school.name}</h1><p className="mt-1 text-xs text-slate-500">{userEmail}</p></div><button onClick={onSignOut} className="secondary"><LogOut size={15}/> Déconnexion</button></header>
+    <div className="lumo-dashboard-hero rounded-3xl p-6 text-white"><div className="text-xs font-bold uppercase tracking-widest text-cyan-200">Mon espace scolaire</div><h2 className="mt-2 text-2xl font-black">{isParent?'Suivi de votre enfant':'Mon parcours scolaire'}</h2><p className="mt-2 text-sm text-slate-300">Consultez les informations scolaires autorisées par votre établissement.</p></div>
+    {error&&<div className="mt-4 rounded-xl bg-rose-50 p-3 text-sm text-rose-700">{error}</div>}
+    {students.length===0?<div className="lumo-panel mt-5 text-sm text-slate-500">Aucun dossier élève n’est encore associé à ce compte. Contactez l’administration de l’établissement.</div>:students.map(st=><div key={st.id} className="mt-5"><div className="lumo-panel"><div className="flex flex-wrap items-center justify-between gap-3"><div><div className="text-[10px] font-bold uppercase tracking-widest text-violet-600">Dossier élève</div><h3 className="mt-1 text-xl font-black">{st.first_name} {st.last_name}</h3><p className="mt-1 text-xs text-slate-500">{st.student_number} · {st.class_label||'Classe non renseignée'}</p></div><span className="rounded-full bg-emerald-50 px-3 py-1.5 text-xs font-bold text-emerald-700">{st.status==='active'?'Élève actif':st.status}</span></div>
+      <div className="mt-5 grid gap-4 md:grid-cols-2"><section><h4 className="font-black">Notes et évaluations</h4><div className="mt-2 space-y-2">{grades.filter(g=>g.student_id===st.id).map(g=><div key={g.id} className="flex items-center justify-between rounded-xl bg-slate-50 p-3"><div><div className="text-sm font-bold">{g.subject}</div><div className="text-xs text-slate-500">{g.assessment_name} · {fmtDate(g.assessment_date)}</div></div><strong className="text-violet-700">{g.score}/{g.max_score}</strong></div>)}{!grades.some(g=>g.student_id===st.id)&&<p className="text-xs text-slate-400">Aucune note publiée.</p>}</div></section>
+      <section><h4 className="font-black">Présences et absences</h4><div className="mt-2 space-y-2">{attendance.filter(a=>a.student_id===st.id).slice(0,12).map(a=><div key={a.id} className="flex items-center justify-between rounded-xl bg-slate-50 p-3"><span className="text-xs text-slate-600">{fmtDate(a.attendance_date)}</span><strong className={'text-xs '+(a.status==='present'?'text-emerald-700':a.status==='absent'?'text-rose-700':'text-amber-700')}>{({present:'Présent',absent:'Absent',late:'Retard',excused:'Justifié'})[a.status]||a.status}</strong></div>)}{!attendance.some(a=>a.student_id===st.id)&&<p className="text-xs text-slate-400">Aucun pointage publié.</p>}</div></section></div>
+    </div></div>)}
+    <section className="lumo-panel mt-5"><h3 className="font-black">Devoirs et travaux à faire</h3><div className="mt-3 grid gap-3 sm:grid-cols-2">{homework.map(h=><div key={h.id} className="rounded-xl border border-slate-100 p-4"><div className="text-[10px] font-bold uppercase tracking-wider text-violet-600">{h.class_label} · {h.subject_label}</div><h4 className="mt-1 font-black">{h.title}</h4><p className="mt-1 text-xs text-slate-500">Date limite : {fmtDate(h.due_date)}</p>{h.instructions&&<p className="mt-3 text-sm text-slate-600">{h.instructions}</p>}</div>)}{!homework.length&&<p className="text-xs text-slate-400">Aucun devoir publié pour le moment.</p>}</div></section>
+  </div></div>
+}
 
 function AccountantWorkspace({workspace,userEmail,onSignOut,language='fr'}) {
   const school=workspace.schools||{}
