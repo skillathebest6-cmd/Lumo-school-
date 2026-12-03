@@ -24,6 +24,10 @@ function PublicReceiptVerification({paymentId}) {
         if(active)setState({loading:false,data:null,error:'La référence du reçu est invalide.'})
         return
       }
+      if(!isSupabaseConfigured||!supabase){
+        if(active)setState({loading:false,data:null,error:'Le service de vérification est temporairement indisponible.'})
+        return
+      }
       const {data,error}=await supabase.rpc('verify_school_receipt',{p_payment_id:paymentId})
       if(!active)return
       const record=Array.isArray(data)?data[0]:data
@@ -344,7 +348,7 @@ export default function App() {
   }
 
   const verificationMatch=typeof window!=='undefined'?window.location.pathname.match(/^\/verify-receipt\/([^/]+)\/?$/):null
-  if (verificationMatch) return <PublicReceiptVerification paymentId={decodeURIComponent(verificationMatch[1])}/>
+  if (verificationMatch) return <PublicReceiptVerification paymentId={verificationMatch[1]}/>
 
   if (booting) return <Centered><LoaderText>Chargement sécurisé de LUMO SCHOOL…</LoaderText></Centered>
   if (!isSupabaseConfigured) return <Centered><Panel><Logo/><h1 className="mt-5 text-2xl font-black">Connexion Supabase manquante</h1><p className="mt-2 text-sm text-slate-500">Les variables de connexion ne sont pas présentes dans cet environnement Vercel. Vérifie les variables de prévisualisation de la branche feat/platform-foundation puis relance le déploiement.</p></Panel></Centered>
