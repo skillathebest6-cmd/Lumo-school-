@@ -36,7 +36,7 @@ export default function App() {
   const [showPassword, setShowPassword] = useState(false)
   const [showConfirmPassword, setShowConfirmPassword] = useState(false)
   const [signIn, setSignIn] = useState({ email: '', password: '' })
-  const [signUp, setSignUp] = useState({ fullName: '', email: '', password: '', confirmPassword: '' })
+  const [signUp, setSignUp] = useState({ fullName: '', email: '', password: '', confirmPassword: '', schoolName: '', licenseCode: '' })
 
   const platformRole = session?.user?.app_metadata?.platform_role
   const isFounder = platformRole === 'founder' || platformRole === 'super_admin'
@@ -99,30 +99,43 @@ export default function App() {
     e.preventDefault(); setError(''); setNotice('')
     if (signUp.password.length < 8) { setError('Le mot de passe doit contenir au moins 8 caractères.'); return }
     if (signUp.password !== signUp.confirmPassword) { setError('Les deux mots de passe ne correspondent pas.'); return }
+    if (signUp.schoolName.trim().length < 2) { setError('Le nom de l’établissement est obligatoire.'); return }
+    if (!signUp.licenseCode.trim()) { setError('Le code de licence fourni par LUMO SCHOOL est obligatoire.'); return }
     setLoading(true)
     try {
+      const email = signUp.email.trim().toLowerCase()
       const { data, error: signUpError } = await supabase.auth.signUp({
-        email: signUp.email.trim(), password: signUp.password,
+        email, password: signUp.password,
         options: { data: { full_name: signUp.fullName.trim() } }
       })
       if (signUpError) throw signUpError
-      if (data.session) {
-        setSession(data.session)
-        if (signUp.email.trim().toLowerCase() === 'skilakamara@gmail.com') {
-          const { data: activation, error: activationError } = await supabase.functions.invoke('initialize-founder')
-          if (!activationError && activation?.success) {
-            await supabase.auth.refreshSession()
-            setNotice(activation.message || 'Espace Fondateur activé.')
-          } else setNotice('Compte créé. Vérifie ton adresse e-mail, puis reconnecte-toi pour activer ton espace Fondateur.')
-        } else setNotice('Compte créé. Vérifie ton adresse e-mail si une confirmation est demandée.')
-      } else {
-        setNotice('Compte créé. Consulte ta boîte e-mail pour confirmer ton adresse avant de te connecter.')
+      if (!data.session) {
+        setNotice('Compte créé. Une confirmation e-mail est nécessaire avant l’activation. Reconnectez-vous ensuite pour finaliser l’inscription de votre école.')
         setAuthMode('login')
-        setSignIn({ email: signUp.email.trim(), password: '' })
+        setSignIn({ email, password: '' })
+        return
       }
-      setSignUp({ fullName: '', email: '', password: '', confirmPassword: '' })
-    } catch (e2) { setError(e2.message || 'Impossible de créer le compte.') }
-    finally { setLoading(false) }
+      setSession(data.session)
+      if (email === 'skilakamara@gmail.com') {
+        const { data: activation, error: activationError } = await supabase.functions.invoke('initialize-founder')
+        if (!activationError && activation?.success) {
+          await supabase.auth.refreshSession()
+          setNotice(activation.message || 'Espace Fondateur activé.')
+        } else setNotice('Compte créé. Ton espace Fondateur sera vérifié à la prochaine connexion.')
+      } else {
+        const slug = signUp.schoolName.trim().toLowerCase().normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
+        const { data: schoolId, error: redeemError } = await supabase.rpc('redeem_license', {
+          p_code: signUp.licenseCode.trim(),
+          p_school_name: signUp.schoolName.trim(),
+          p_slug: slug
+        })
+        if (redeemError) throw redeemError
+        setNotice('Félicitations ! Votre école « ' + signUp.schoolName.trim() + ' » est créée et activée. Votre espace scolaire est maintenant associé à ce compte.')
+      }
+      setSignUp({ fullName: '', email: '', password: '', confirmPassword: '', schoolName: '', licenseCode: '' })
+    } catch (e2) {
+      setError(e2.message || 'Impossible de créer et activer l’établissement.')
+    } finally { setLoading(false) }
   }
   async function handleSignOut() { await supabase.auth.signOut(); setSchools([]); setLicenses([]); setUnits([]); setAuditLogs([]); setPlatformAdmins([]) }
 
@@ -198,19 +211,21 @@ export default function App() {
         <div className="auth-quote"><span>“</span><div><strong>Apprendre. Organiser. Réussir.</strong><small>LUMO SCHOOL · Une nouvelle vision de l'école</small></div></div>
       </section>
       <section className="auth-card-wrap"><div className="auth-card">
-        <div className="mb-6 flex items-center justify-between"><div><div className="text-xs font-bold uppercase tracking-[.18em] text-cyan-700">{authMode==='login'?'Ravi de vous revoir':'Bienvenue dans LUMO'}</div><h2 className="mt-2 text-2xl font-black tracking-tight text-slate-950">{authMode==='login'?'Connectez-vous':'Créer votre compte'}</h2><p className="mt-1 text-sm text-slate-500">{authMode==='login'?'Retrouvez votre espace de travail.':'Rejoignez votre communauté éducative.'}</p></div><div className="auth-card-icon"><GraduationCap size={23}/></div></div>
-        <div className="auth-tabs"><button type="button" onClick={()=>{setAuthMode('login');setError('');setNotice('')}} className={authMode==='login'?'auth-tab active':'auth-tab'}>Connexion</button><button type="button" onClick={()=>{setAuthMode('signup');setError('');setNotice('')}} className={authMode==='signup'?'auth-tab active':'auth-tab'}>Créer un compte</button></div>
+        <div className="mb-6 flex items-center justify-between"><div><div className="text-xs font-bold uppercase tracking-[.18em] text-cyan-700">{authMode==='login'?'Ravi de vous revoir':'Activez votre établissement'}</div><h2 className="mt-2 text-2xl font-black tracking-tight text-slate-950">{authMode==='login'?'Connectez-vous':'Créer mon école'}</h2><p className="mt-1 text-sm text-slate-500">{authMode==='login'?'Retrouvez votre espace de travail.':'Créez le compte du responsable et saisissez votre code de licence.'}</p></div><div className="auth-card-icon"><GraduationCap size={23}/></div></div>
+        <div className="auth-tabs"><button type="button" onClick={()=>{setAuthMode('login');setError('');setNotice('')}} className={authMode==='login'?'auth-tab active':'auth-tab'}>Connexion</button><button type="button" onClick={()=>{setAuthMode('signup');setError('');setNotice('')}} className={authMode==='signup'?'auth-tab active':'auth-tab'}>Créer mon école</button></div>
         {authMode==='login' ? <form onSubmit={handleSignIn} className="mt-6 space-y-4 auth-form">
           <Field label="Adresse e-mail"><div className="auth-input-wrap"><Mail size={17}/><input required type="email" autoComplete="username" value={signIn.email} onChange={e=>setSignIn({...signIn,email:e.target.value})} className="auth-input" placeholder="vous@exemple.com"/></div></Field>
           <Field label="Mot de passe"><div className="auth-input-wrap"><LockKeyhole size={17}/><input required type={showPassword?'text':'password'} autoComplete="current-password" value={signIn.password} onChange={e=>setSignIn({...signIn,password:e.target.value})} className="auth-input" placeholder="Votre mot de passe"/><button type="button" className="auth-eye" onClick={()=>setShowPassword(!showPassword)} aria-label="Afficher ou masquer le mot de passe">{showPassword?<EyeOff size={17}/>:<Eye size={17}/>}</button></div></Field>
           <button disabled={loading} className="auth-submit">{loading?'Connexion…':<>Se connecter <ArrowRight size={17}/></>}</button>
         </form> : <form onSubmit={handleSignUp} className="mt-5 space-y-3 auth-form">
-          <Field label="Nom complet"><div className="auth-input-wrap"><UserRound size={17}/><input required minLength={2} autoComplete="name" value={signUp.fullName} onChange={e=>setSignUp({...signUp,fullName:e.target.value})} className="auth-input" placeholder="Votre nom complet"/></div></Field>
-          <Field label="Adresse e-mail"><div className="auth-input-wrap"><Mail size={17}/><input required type="email" autoComplete="email" value={signUp.email} onChange={e=>setSignUp({...signUp,email:e.target.value})} className="auth-input" placeholder="vous@exemple.com"/></div></Field>
+          <Field label="Nom complet du responsable"><div className="auth-input-wrap"><UserRound size={17}/><input required minLength={2} autoComplete="name" value={signUp.fullName} onChange={e=>setSignUp({...signUp,fullName:e.target.value})} className="auth-input" placeholder="Votre nom complet"/></div></Field>
+          <Field label="Nom de l’établissement"><div className="auth-input-wrap"><School size={17}/><input required minLength={2} value={signUp.schoolName} onChange={e=>setSignUp({...signUp,schoolName:e.target.value})} className="auth-input" placeholder="Nom officiel de votre école"/></div></Field>
+          <Field label="Code de licence fourni par LUMO"><div className="auth-input-wrap"><KeyRound size={17}/><input required value={signUp.licenseCode} onChange={e=>setSignUp({...signUp,licenseCode:e.target.value.toUpperCase()})} className="auth-input uppercase tracking-wider" placeholder="Saisissez votre code"/></div></Field>
+          <Field label="Adresse e-mail du responsable"><div className="auth-input-wrap"><Mail size={17}/><input required type="email" autoComplete="email" value={signUp.email} onChange={e=>setSignUp({...signUp,email:e.target.value})} className="auth-input" placeholder="vous@exemple.com"/></div></Field>
           <Field label="Mot de passe"><div className="auth-input-wrap"><LockKeyhole size={17}/><input required minLength={8} type={showPassword?'text':'password'} autoComplete="new-password" value={signUp.password} onChange={e=>setSignUp({...signUp,password:e.target.value})} className="auth-input" placeholder="8 caractères minimum"/><button type="button" className="auth-eye" onClick={()=>setShowPassword(!showPassword)} aria-label="Afficher ou masquer">{showPassword?<EyeOff size={17}/>:<Eye size={17}/>}</button></div></Field>
           <Field label="Confirmer le mot de passe"><div className="auth-input-wrap"><LockKeyhole size={17}/><input required minLength={8} type={showConfirmPassword?'text':'password'} autoComplete="new-password" value={signUp.confirmPassword} onChange={e=>setSignUp({...signUp,confirmPassword:e.target.value})} className="auth-input" placeholder="Répétez le mot de passe"/><button type="button" className="auth-eye" onClick={()=>setShowConfirmPassword(!showConfirmPassword)} aria-label="Afficher ou masquer">{showConfirmPassword?<EyeOff size={17}/>:<Eye size={17}/>}</button></div></Field>
-          <p className="pt-1 text-[11px] leading-relaxed text-slate-500">Vos informations servent uniquement à créer et sécuriser votre accès à LUMO SCHOOL.</p>
-          <button disabled={loading} className="auth-submit">{loading?'Création du compte…':<>Créer mon compte <ArrowRight size={17}/></>}</button>
+          <p className="pt-1 text-[11px] leading-relaxed text-slate-500">Votre compte devient le compte responsable de l’école. Le code active votre licence et ne peut être utilisé qu’une seule fois.</p>
+          <button disabled={loading} className="auth-submit">{loading?'Création et activation…':<>Créer et activer mon école <ArrowRight size={17}/></>}</button>
         </form>}
         <Alerts error={error} notice={notice}/>
         <div className="auth-secure"><LockKeyhole size={13}/> Connexion sécurisée par Supabase Auth</div>
