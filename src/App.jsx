@@ -90,6 +90,8 @@ export default function App() {
   useEffect(()=>{try{localStorage.setItem('lumo_language',lang)}catch{}},[lang])
   useEffect(()=>{
     if(typeof document==='undefined') return
+    const originalText=new WeakMap()
+    const originalAttributes=new WeakMap()
     const applyLanguage=()=>{
       document.documentElement.lang=lang
       document.documentElement.dir=lang==='ar'?'rtl':'ltr'
@@ -97,14 +99,21 @@ export default function App() {
       const nodes=[]
       while(walker.nextNode()) nodes.push(walker.currentNode)
       nodes.forEach(node=>{
-        const original=node.nodeValue
-        const translated=translateLumoText(original,lang)
-        if(translated!==original) node.nodeValue=translated
+        if(!originalText.has(node)) originalText.set(node,node.nodeValue)
+        const source=originalText.get(node)
+        const translated=translateLumoText(source,lang)
+        if(node.nodeValue!==translated) node.nodeValue=translated
       })
       document.querySelectorAll('[placeholder],[title],[aria-label]').forEach(el=>{
+        let saved=originalAttributes.get(el)
+        if(!saved){saved={};originalAttributes.set(el,saved)}
         ;['placeholder','title','aria-label'].forEach(attr=>{
           const value=el.getAttribute(attr)
-          if(value){const translated=translateLumoText(value,lang);if(translated!==value)el.setAttribute(attr,translated)}
+          if(value!==null){
+            if(saved[attr]===undefined) saved[attr]=value
+            const translated=translateLumoText(saved[attr],lang)
+            if(value!==translated)el.setAttribute(attr,translated)
+          }
         })
       })
     }
