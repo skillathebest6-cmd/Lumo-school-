@@ -723,6 +723,12 @@ function SchoolAdminWorkspace({workspace,userEmail,onSignOut,language='fr'}) {
   const [students,setStudents] = useState([])
   const [units,setUnits] = useState([])
   const [classTuitions,setClassTuitions] = useState([])
+  const [announcements,setAnnouncements] = useState([])
+  const [expenses,setExpenses] = useState([])
+  const [academicPeriods,setAcademicPeriods] = useState([])
+  const [announcementForm,setAnnouncementForm] = useState({title:'',body:'',audience:'all',expires_at:''})
+  const [expenseForm,setExpenseForm] = useState({expense_date:new Date().toISOString().slice(0,10),category:'Fonctionnement',description:'',amount:'',payment_method:'cash',vendor:'',reference:''})
+  const [periodForm,setPeriodForm] = useState({name:'',period_type:'term',starts_on:'',ends_on:'',is_current:false})
   const [tuitionForm,setTuitionForm] = useState({class_label:'',amount:'',academic_year:'2026-2027'})
   const [payments,setPayments] = useState([])
   const [allAssessments,setAllAssessments] = useState([])
@@ -754,14 +760,17 @@ function SchoolAdminWorkspace({workspace,userEmail,onSignOut,language='fr'}) {
     if (!schoolId || !isSchoolAdmin) { setLoading(false); return }
     setLoading(true); setError('')
     try {
-      const [studentResult,unitResult,paymentResult,tuitionResult,assessmentResult,attendanceResult,invitationResult] = await Promise.all([
+      const [studentResult,unitResult,paymentResult,tuitionResult,assessmentResult,attendanceResult,invitationResult,announcementResult,expenseResult,periodResult] = await Promise.all([
         supabase.from('students').select('id,student_number,first_name,last_name,profile_id,unit_id,class_label,status,date_of_birth,registration_fee,guardian_name,guardian_phone,address,photo_path,created_at').eq('school_id',schoolId).order('created_at',{ascending:false}),
         supabase.from('school_units').select('id,name,level,manager_title,is_active').eq('school_id',schoolId).order('created_at',{ascending:true}),
         supabase.from('student_payments').select('id,student_id,receipt_number,amount,currency_code,payment_method,created_at').eq('school_id',schoolId).order('created_at',{ascending:false}).limit(100),
         supabase.from('school_class_tuitions').select('id,class_label,amount,currency_code,academic_year').eq('school_id',schoolId).order('class_label',{ascending:true}).order('academic_year',{ascending:false}),
         supabase.from('student_assessments').select('id,student_id,subject,assessment_name,score,max_score,assessment_date').eq('school_id',schoolId).order('assessment_date',{ascending:false}).limit(500),
         supabase.from('student_attendance').select('id,student_id,attendance_date,status').eq('school_id',schoolId).order('attendance_date',{ascending:false}).limit(1000),
-        supabase.from('school_invitation_codes').select('id,role,unit_id,class_label,subject_label,student_id,expires_at,max_uses,uses,is_active,created_at').eq('school_id',schoolId).order('created_at',{ascending:false}).limit(100)
+        supabase.from('school_invitation_codes').select('id,role,unit_id,class_label,subject_label,student_id,expires_at,max_uses,uses,is_active,created_at').eq('school_id',schoolId).order('created_at',{ascending:false}).limit(100),
+        supabase.from('school_announcements').select('id,title,body,audience,published_at,expires_at,is_published,created_at').eq('school_id',schoolId).order('published_at',{ascending:false}).limit(100),
+        supabase.from('school_expenses').select('id,expense_date,category,description,amount,currency_code,payment_method,vendor,reference,created_at').eq('school_id',schoolId).order('expense_date',{ascending:false}).limit(300),
+        supabase.from('school_academic_periods').select('id,name,period_type,starts_on,ends_on,is_current,created_at').eq('school_id',schoolId).order('starts_on',{ascending:false})
       ])
       if (studentResult.error) throw studentResult.error
       if (unitResult.error) throw unitResult.error
@@ -770,7 +779,13 @@ function SchoolAdminWorkspace({workspace,userEmail,onSignOut,language='fr'}) {
       if (assessmentResult.error) throw assessmentResult.error
       if (attendanceResult.error) throw attendanceResult.error
       if (invitationResult.error) throw invitationResult.error
+      if (announcementResult.error) throw announcementResult.error
+      if (expenseResult.error) throw expenseResult.error
+      if (periodResult.error) throw periodResult.error
       setInvitations(invitationResult.data || [])
+      setAnnouncements(announcementResult.data || [])
+      setExpenses(expenseResult.data || [])
+      setAcademicPeriods(periodResult.data || [])
       setAllAssessments(assessmentResult.data || [])
       setAllAttendance(attendanceResult.data || [])
       setClassTuitions(tuitionResult.data || [])
@@ -832,8 +847,40 @@ function SchoolAdminWorkspace({workspace,userEmail,onSignOut,language='fr'}) {
   const maxDailyAmount=Math.max(1,...lastSevenDays.map(d=>d.amount))
   const studentsWithBalance=students.filter(s=>balanceForStudent(s)>0).length
   const averageRevenue=students.length?Math.round(totalCollected/students.length):0
-  const menu = [{id:'overview',label:'Vue générale',icon:LayoutDashboard},{id:'students',label:'Élèves & classes',icon:Users},{id:'staff',label:'Équipe & accès',icon:KeyRound},{id:'payments',label:'Finances',icon:Wallet},{id:'tuitions',label:'Tarifs par classe',icon:Wallet},{id:'units',label:'Cycles & unités',icon:GraduationCap},{id:'settings',label:'Établissement',icon:School}]
+  const menu = [{id:'overview',label:'Vue générale',icon:LayoutDashboard},{id:'students',label:'Élèves & classes',icon:Users},{id:'staff',label:'Équipe & accès',icon:KeyRound},{id:'payments',label:'Finances',icon:Wallet},{id:'expenses',label:'Dépenses',icon:Wallet},{id:'tuitions',label:'Tarifs par classe',icon:Wallet},{id:'announcements',label:'Annonces',icon:Send},{id:'calendar',label:'Calendrier scolaire',icon:CalendarCheck},{id:'units',label:'Cycles & unités',icon:GraduationCap},{id:'settings',label:'Établissement',icon:School}]
   const heading = selectedClass==='__terminal__'&&section==='students'?'Terminal':selectedClass!=='all'&&section==='students'?selectedClass:(menu.find(x=>x.id===section)?.label || 'Vue générale')
+
+  async function saveAnnouncement(e){
+    e.preventDefault();setError('');setNotice('')
+    if(announcementForm.title.trim().length<3||!announcementForm.body.trim()){setError('Ajoute un titre et le contenu de l’annonce.');return}
+    setSaving(true)
+    try{
+      const payload={school_id:schoolId,title:announcementForm.title.trim(),body:announcementForm.body.trim(),audience:announcementForm.audience,expires_at:announcementForm.expires_at?new Date(announcementForm.expires_at+'T23:59:59').toISOString():null,created_by:(await supabase.auth.getUser()).data.user.id,is_published:true}
+      const {data,error:e2}=await supabase.from('school_announcements').insert(payload).select('id,title,body,audience,published_at,expires_at,is_published,created_at').single()
+      if(e2)throw e2
+      setAnnouncements(rows=>[data,...rows]);setAnnouncementForm({title:'',body:'',audience:'all',expires_at:''});setNotice('Annonce publiée.')
+    }catch(err){setError(err.message||'Publication impossible.')}finally{setSaving(false)}
+  }
+  async function toggleAnnouncement(item){
+    setSaving(true);setError('');setNotice('')
+    try{const {error:e}=await supabase.from('school_announcements').update({is_published:!item.is_published}).eq('id',item.id).eq('school_id',schoolId);if(e)throw e;setAnnouncements(rows=>rows.map(x=>x.id===item.id?{...x,is_published:!item.is_published}:x));setNotice('Statut de l’annonce mis à jour.')}
+    catch(err){setError(err.message||'Modification impossible.')}finally{setSaving(false)}
+  }
+  async function saveExpense(e){
+    e.preventDefault();setError('');setNotice('')
+    const amount=Number(expenseForm.amount)
+    if(!expenseForm.description.trim()||!expenseForm.category.trim()||!Number.isFinite(amount)||amount<=0){setError('Renseigne la catégorie, la description et un montant supérieur à zéro.');return}
+    setSaving(true)
+    try{const user=(await supabase.auth.getUser()).data.user;const payload={school_id:schoolId,expense_date:expenseForm.expense_date,category:expenseForm.category.trim(),description:expenseForm.description.trim(),amount,currency_code:currencyCode,payment_method:expenseForm.payment_method,vendor:expenseForm.vendor.trim()||null,reference:expenseForm.reference.trim()||null,created_by:user.id};const {data,error:e}=await supabase.from('school_expenses').insert(payload).select('id,expense_date,category,description,amount,currency_code,payment_method,vendor,reference,created_at').single();if(e)throw e;setExpenses(rows=>[data,...rows]);setExpenseForm({expense_date:new Date().toISOString().slice(0,10),category:'Fonctionnement',description:'',amount:'',payment_method:'cash',vendor:'',reference:''});setNotice('Dépense enregistrée.')}
+    catch(err){setError(err.message||'Enregistrement de la dépense impossible.')}finally{setSaving(false)}
+  }
+  async function saveAcademicPeriod(e){
+    e.preventDefault();setError('');setNotice('')
+    if(!periodForm.name.trim()||!periodForm.starts_on||!periodForm.ends_on||periodForm.ends_on<periodForm.starts_on){setError('Vérifie le nom et les dates de la période.');return}
+    setSaving(true)
+    try{const user=(await supabase.auth.getUser()).data.user;if(periodForm.is_current&&periodForm.period_type==='academic_year'){const {error:clearError}=await supabase.from('school_academic_periods').update({is_current:false}).eq('school_id',schoolId).eq('period_type','academic_year');if(clearError)throw clearError}const {data,error:e}=await supabase.from('school_academic_periods').insert({school_id:schoolId,name:periodForm.name.trim(),period_type:periodForm.period_type,starts_on:periodForm.starts_on,ends_on:periodForm.ends_on,is_current:periodForm.is_current,created_by:user.id}).select('id,name,period_type,starts_on,ends_on,is_current,created_at').single();if(e)throw e;setAcademicPeriods(rows=>[data,...rows]);setPeriodForm({name:'',period_type:'term',starts_on:'',ends_on:'',is_current:false});setNotice('Période scolaire ajoutée.')}
+    catch(err){setError(err.message||'Création de la période impossible.')}finally{setSaving(false)}
+  }
 
   async function createSchoolInvitation(e) {
     e.preventDefault();setError('');setNotice('');setGeneratedInvitation(null)
@@ -1038,7 +1085,8 @@ function SchoolAdminWorkspace({workspace,userEmail,onSignOut,language='fr'}) {
   const menuGroups = [
     {title:'ESPACE ÉTABLISSEMENT',items:[menu.find(x=>x.id==='overview')]},
     {title:'GESTION SCOLAIRE',items:[menu.find(x=>x.id==='students'),...(availableClasses.some(label=>label.toLowerCase().startsWith('terminal'))?[{id:'class:terminal',label:'Terminal',icon:BookOpen,classLabel:'__terminal__'}]:[]),...availableClasses.map(label=>({id:'class:'+label,label,icon:BookOpen,classLabel:label})),menu.find(x=>x.id==='units')]},{title:'PERSONNEL',items:[menu.find(x=>x.id==='staff')]},
-    {title:'FINANCES',items:[menu.find(x=>x.id==='payments'),menu.find(x=>x.id==='tuitions')]},
+    {title:'FINANCES',items:[menu.find(x=>x.id==='payments'),menu.find(x=>x.id==='expenses'),menu.find(x=>x.id==='tuitions')]},
+    {title:'COMMUNICATION & TEMPS SCOLAIRE',items:[menu.find(x=>x.id==='announcements'),menu.find(x=>x.id==='calendar')]},
     {title:'CONFIGURATION',items:[menu.find(x=>x.id==='settings')]}
   ]
   return <div className="lumo-workspace min-h-screen text-slate-900 md:flex" dir={language==='ar'?'rtl':'ltr'}>
@@ -1126,6 +1174,49 @@ function SchoolAdminWorkspace({workspace,userEmail,onSignOut,language='fr'}) {
         {section==='payments'&&<section className="panel"><div className="mb-5 flex items-center justify-between"><div><h3 className="font-extrabold">Journal des encaissements</h3><p className="mt-1 text-xs text-slate-500">Historique des versements d’inscription.</p></div><strong className="text-emerald-700">{formatMoney(totalCollected)}</strong></div>{payments.length?<div className="overflow-x-auto"><table className="w-full min-w-[600px] text-left text-sm"><thead><tr className="border-b text-[11px] uppercase tracking-wide text-slate-400"><th className="px-3 py-3">Référence</th><th className="px-3 py-3">Élève</th><th className="px-3 py-3">Date</th><th className="px-3 py-3">Mode</th><th className="px-3 py-3">Montant</th><th className="px-3 py-3">Reçu</th></tr></thead><tbody>{payments.map(p=>{const s=students.find(x=>x.id===p.student_id);return <tr key={p.id} className="border-b border-slate-100"><td className="px-3 py-4 text-xs font-bold text-cyan-800">{p.receipt_number}</td><td className="px-3 py-4">{s?s.first_name+' '+s.last_name:'Élève'}</td><td className="px-3 py-4 text-xs text-slate-500">{date(p.created_at)}</td><td className="px-3 py-4 text-xs">{p.payment_method}</td><td className="px-3 py-4 font-bold">{formatMoney(p.amount)}</td><td className="px-3 py-4"><button onClick={()=>reprintPayment(p)} className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-semibold text-cyan-800"><Printer size={14}/> Réimprimer</button></td></tr>})}</tbody></table></div>:<Empty>Aucun paiement enregistré.</Empty>}</section>}
         {section==='tuitions'&&<section className="space-y-5"><div className="panel"><div><h3 className="font-extrabold">Barème des frais par classe</h3><p className="mt-1 text-sm text-slate-500">Définissez le montant total à payer pour chaque classe et année scolaire. Le tarif sera repris automatiquement lors de l’inscription.</p></div><form onSubmit={saveClassTuition} className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4"><Field label="Nom de la classe"><input required className="field" value={tuitionForm.class_label} onChange={e=>setTuitionForm({...tuitionForm,class_label:e.target.value})} placeholder="Ex. 7e année A"/></Field><Field label={`Montant total (${currencyCode})`}><input required min="1" step="any" type="number" className="field" value={tuitionForm.amount} onChange={e=>setTuitionForm({...tuitionForm,amount:e.target.value})} placeholder="Montant annuel"/></Field><Field label="Année scolaire"><input required className="field" value={tuitionForm.academic_year} onChange={e=>setTuitionForm({...tuitionForm,academic_year:e.target.value})} placeholder="2026-2027"/></Field><div className="flex items-end"><button disabled={saving} className="primary w-full"><Plus size={16}/> Enregistrer le tarif</button></div></form></div><div className="panel"><div className="mb-4 flex items-center justify-between"><h3 className="font-extrabold">Tarifs configurés</h3><span className="text-xs text-slate-400">{classTuitions.length} classe(s)</span></div>{classTuitions.length?<div className="overflow-x-auto"><table className="w-full min-w-[540px] text-left text-sm"><thead><tr className="border-b text-[10px] uppercase tracking-wide text-slate-400"><th className="px-3 py-3">Classe</th><th className="px-3 py-3">Année scolaire</th><th className="px-3 py-3">Montant total</th><th className="px-3 py-3">Action</th></tr></thead><tbody>{classTuitions.map(t=><tr key={t.id} className="border-b border-slate-100"><td className="px-3 py-3 font-semibold">{t.class_label}</td><td className="px-3 py-3">{t.academic_year}</td><td className="px-3 py-3 font-bold">{formatMoney(t.amount)}</td><td className="px-3 py-3"><button disabled={saving} onClick={()=>deleteClassTuition(t)} className="rounded-lg border border-rose-200 px-3 py-1.5 text-xs font-semibold text-rose-700">Supprimer</button></td></tr>)}</tbody></table></div>:<Empty>Aucun tarif configuré. Ajoutez les frais de chaque classe ci-dessus.</Empty>}</div></section>}
         {section==='units'&&<section className="panel"><h3 className="font-extrabold">Cycles et unités scolaires</h3><p className="mt-1 text-sm text-slate-500">Structure pédagogique actuellement configurée pour votre établissement.</p>{units.length?<div className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{units.map(u=><div key={u.id} className="rounded-2xl border border-slate-200 p-4"><div className="flex items-center justify-between"><span className="rounded-lg bg-cyan-50 p-2 text-cyan-700"><GraduationCap size={19}/></span><span className={`rounded-full px-2 py-1 text-[10px] font-bold ${u.is_active?'bg-emerald-50 text-emerald-700':'bg-slate-100 text-slate-500'}`}>{u.is_active?'Active':'Inactive'}</span></div><h4 className="mt-4 font-extrabold">{u.name}</h4><p className="mt-1 text-xs text-slate-500">{u.manager_title}</p></div>)}</div>:<Empty>Aucune unité scolaire n’a encore été configurée.</Empty>}</section>}
+        {section==='announcements'&&<section className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
+          <div className="panel"><div className="mb-4"><h3 className="font-extrabold">Publier une annonce</h3><p className="mt-1 text-xs text-slate-500">Diffuse une information officielle aux personnes concernées.</p></div>
+            <form onSubmit={saveAnnouncement} className="space-y-3">
+              <Field label="Titre"><input required minLength={3} maxLength={180} className="field" value={announcementForm.title} onChange={e=>setAnnouncementForm({...announcementForm,title:e.target.value})} placeholder="Ex. Réunion des parents"/></Field>
+              <Field label="Message"><textarea required maxLength={10000} className="field min-h-36" value={announcementForm.body} onChange={e=>setAnnouncementForm({...announcementForm,body:e.target.value})} placeholder="Rédige le message à communiquer…"/></Field>
+              <div className="grid gap-3 sm:grid-cols-2"><Field label="Destinataires"><select className="field" value={announcementForm.audience} onChange={e=>setAnnouncementForm({...announcementForm,audience:e.target.value})}><option value="all">Toute l’école</option><option value="staff">Personnel uniquement</option><option value="families">Parents et élèves</option><option value="students">Élèves uniquement</option></select></Field><Field label="Expiration (facultatif)"><input type="date" className="field" value={announcementForm.expires_at} onChange={e=>setAnnouncementForm({...announcementForm,expires_at:e.target.value})}/></Field></div>
+              <button disabled={saving} className="primary w-full"><Send size={15}/> {saving?'Publication…':'Publier l’annonce'}</button>
+            </form>
+          </div>
+          <div className="panel"><div className="mb-4 flex items-center justify-between"><div><h3 className="font-extrabold">Historique des annonces</h3><p className="mt-1 text-xs text-slate-500">{announcements.length} annonce(s)</p></div></div>
+            <div className="space-y-3">{announcements.length?announcements.map(a=><article key={a.id} className="rounded-xl border border-slate-100 p-4"><div className="flex items-start justify-between gap-3"><div className="min-w-0"><h4 className="font-bold">{a.title}</h4><p className="mt-1 text-[10px] text-slate-400">{a.audience==='all'?'Toute l’école':a.audience==='staff'?'Personnel':a.audience==='families'?'Parents et élèves':'Élèves'} · {date(a.published_at)}</p></div><button disabled={saving} onClick={()=>toggleAnnouncement(a)} className="shrink-0 rounded-lg border border-slate-200 px-2.5 py-1.5 text-[10px] font-bold">{a.is_published?'Désactiver':'Republier'}</button></div><p className="mt-3 whitespace-pre-wrap text-sm leading-6 text-slate-600">{a.body}</p>{a.expires_at&&<p className="mt-2 text-[10px] text-slate-400">Expire le {date(a.expires_at)}</p>}</article>):<Empty>Aucune annonce publiée.</Empty>}</div>
+          </div>
+        </section>}
+        {section==='expenses'&&<section className="space-y-5">
+          <div className="panel"><div className="mb-4"><h3 className="font-extrabold">Enregistrer une dépense</h3><p className="mt-1 text-xs text-slate-500">Les dépenses sont visibles uniquement par la direction et le comptable autorisés.</p></div>
+            <form onSubmit={saveExpense} className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+              <Field label="Date"><input required type="date" className="field" value={expenseForm.expense_date} onChange={e=>setExpenseForm({...expenseForm,expense_date:e.target.value})}/></Field>
+              <Field label="Catégorie"><select className="field" value={expenseForm.category} onChange={e=>setExpenseForm({...expenseForm,category:e.target.value})}>{['Fonctionnement','Salaires','Électricité et eau','Transport','Matériel pédagogique','Entretien','Santé et sécurité','Autre'].map(x=><option key={x}>{x}</option>)}</select></Field>
+              <Field label={`Montant (${currencyCode})`}><input required min="0.01" step="any" type="number" className="field" value={expenseForm.amount} onChange={e=>setExpenseForm({...expenseForm,amount:e.target.value})}/></Field>
+              <div className="sm:col-span-2"><Field label="Description"><input required className="field" value={expenseForm.description} onChange={e=>setExpenseForm({...expenseForm,description:e.target.value})} placeholder="Objet précis de la dépense"/></Field></div>
+              <Field label="Fournisseur / bénéficiaire"><input className="field" value={expenseForm.vendor} onChange={e=>setExpenseForm({...expenseForm,vendor:e.target.value})} placeholder="Nom facultatif"/></Field>
+              <Field label="Mode de paiement"><select className="field" value={expenseForm.payment_method} onChange={e=>setExpenseForm({...expenseForm,payment_method:e.target.value})}><option value="cash">Espèces</option><option value="bank_transfer">Virement</option><option value="mobile_money">Mobile money</option><option value="card">Carte</option><option value="other">Autre</option></select></Field>
+              <Field label="Référence (facultatif)"><input className="field" value={expenseForm.reference} onChange={e=>setExpenseForm({...expenseForm,reference:e.target.value})}/></Field>
+              <div className="flex items-end"><button disabled={saving} className="primary w-full"><Plus size={15}/> Enregistrer</button></div>
+            </form>
+          </div>
+          <div className="panel"><div className="mb-4 flex flex-wrap items-center justify-between gap-2"><h3 className="font-extrabold">Registre des dépenses</h3><strong className="text-rose-700">{formatMoney(expenses.reduce((sum,x)=>sum+Number(x.amount||0),0))}</strong></div>
+            {expenses.length?<div className="overflow-x-auto"><table className="w-full min-w-[700px] text-left text-sm"><thead><tr className="border-b text-[10px] uppercase tracking-wide text-slate-400"><th className="px-3 py-3">Date</th><th className="px-3 py-3">Catégorie</th><th className="px-3 py-3">Description</th><th className="px-3 py-3">Bénéficiaire</th><th className="px-3 py-3">Mode</th><th className="px-3 py-3 text-right">Montant</th></tr></thead><tbody>{expenses.map(x=><tr key={x.id} className="border-b border-slate-100"><td className="px-3 py-3 text-xs">{date(x.expense_date)}</td><td className="px-3 py-3">{x.category}</td><td className="px-3 py-3">{x.description}</td><td className="px-3 py-3 text-xs text-slate-500">{x.vendor||'—'}</td><td className="px-3 py-3 text-xs">{x.payment_method}</td><td className="px-3 py-3 text-right font-bold">{formatMoney(x.amount)}</td></tr>)}</tbody></table></div>:<Empty>Aucune dépense enregistrée.</Empty>}
+          </div>
+        </section>}
+        {section==='calendar'&&<section className="space-y-5">
+          <div className="panel"><h3 className="font-extrabold">Calendrier académique</h3><p className="mt-1 text-xs text-slate-500">Configure les années scolaires, trimestres, examens et vacances de l’établissement.</p>
+            <form onSubmit={saveAcademicPeriod} className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+              <Field label="Nom de la période"><input required className="field" value={periodForm.name} onChange={e=>setPeriodForm({...periodForm,name:e.target.value})} placeholder="Ex. Premier trimestre 2026-2027"/></Field>
+              <Field label="Type"><select className="field" value={periodForm.period_type} onChange={e=>setPeriodForm({...periodForm,period_type:e.target.value,is_current:e.target.value==='academic_year'?periodForm.is_current:false})}><option value="academic_year">Année scolaire</option><option value="term">Trimestre / semestre</option><option value="exam">Examens</option><option value="holiday">Vacances</option></select></Field>
+              <Field label="Début"><input required type="date" className="field" value={periodForm.starts_on} onChange={e=>setPeriodForm({...periodForm,starts_on:e.target.value})}/></Field>
+              <Field label="Fin"><input required type="date" min={periodForm.starts_on||undefined} className="field" value={periodForm.ends_on} onChange={e=>setPeriodForm({...periodForm,ends_on:e.target.value})}/></Field>
+              {periodForm.period_type==='academic_year'&&<label className="flex items-center gap-2 self-end rounded-xl bg-slate-50 p-3 text-sm"><input type="checkbox" checked={periodForm.is_current} onChange={e=>setPeriodForm({...periodForm,is_current:e.target.checked})}/> Définir comme année active</label>}
+              <div className="flex items-end"><button disabled={saving} className="primary w-full"><CalendarCheck size={15}/> Ajouter la période</button></div>
+            </form>
+          </div>
+          <div className="panel"><h3 className="mb-4 font-extrabold">Périodes configurées</h3>{academicPeriods.length?<div className="space-y-2">{academicPeriods.map(p=><div key={p.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-100 p-3"><div><div className="font-bold">{p.name}</div><div className="mt-1 text-xs text-slate-500">{p.period_type==='academic_year'?'Année scolaire':p.period_type==='term'?'Trimestre / semestre':p.period_type==='exam'?'Examens':'Vacances'} · {date(p.starts_on)} – {date(p.ends_on)}</div></div>{p.is_current&&<span className="rounded-full bg-emerald-50 px-3 py-1 text-[10px] font-bold text-emerald-700">Année active</span>}</div>)}</div>:<Empty>Aucune période scolaire configurée.</Empty>}</div>
+        </section>}
         {section==='settings'&&<section className="panel"><h3 className="font-extrabold">Informations de l’établissement</h3><div className="mt-5 grid gap-4 sm:grid-cols-2"><div className="rounded-xl bg-slate-50 p-4"><div className="text-xs text-slate-400">Nom officiel</div><div className="mt-1 font-bold">{school.name}</div></div><div className="rounded-xl bg-slate-50 p-4"><div className="text-xs text-slate-400">Statut</div><div className="mt-1 font-bold">{school.status||'—'}</div></div><div className="rounded-xl bg-slate-50 p-4"><div className="text-xs text-slate-400">Licence valable jusqu’au</div><div className="mt-1 font-bold">{date(school.license_expires_at)}</div></div><div className="rounded-xl bg-slate-50 p-4"><div className="text-xs text-slate-400">Devise principale</div><div className="mt-1 font-bold">{currencyCode}</div></div></div><p className="mt-4 text-xs text-slate-400">Les modifications des informations contractuelles seront réservées aux opérations autorisées par le Fondateur.</p></section>}
         <div className="mt-8 flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-5 text-xs text-slate-400"><span>© 2026 LUMO SCHOOL · {school.name}</span><span>Accès sécurisé · {workspace.role}</span></div>
       </div>
