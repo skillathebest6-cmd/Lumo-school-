@@ -209,7 +209,7 @@ export default function App() {
           setNotice(activation.message || 'Espace Fondateur activé.')
         } else setNotice('Compte créé. Ton espace Fondateur sera vérifié à la prochaine connexion.')
       } else {
-        const slug = signUp.schoolName.trim().toLowerCase().normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
+        const slug = signUp.schoolName.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
         const { data: schoolId, error: redeemError } = await supabase.rpc('redeem_license', {
           p_code: signUp.licenseCode.trim(),
           p_school_name: signUp.schoolName.trim(),
