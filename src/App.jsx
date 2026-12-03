@@ -343,7 +343,7 @@ export default function App() {
     catch { setNotice('Sélectionne et copie le code manuellement.') }
   }
 
-  const verificationMatch=typeof window!=='undefined'?window.location.pathname.match(/^\\/verify-receipt\\/([^/]+)\\/?$/):null
+  const verificationMatch=typeof window!=='undefined'?window.location.pathname.match(/^\/verify-receipt\/([^/]+)\/?$/):null
   if (verificationMatch) return <PublicReceiptVerification paymentId={decodeURIComponent(verificationMatch[1])}/>
 
   if (booting) return <Centered><LoaderText>Chargement sécurisé de LUMO SCHOOL…</LoaderText></Centered>
