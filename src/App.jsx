@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { supabase, isSupabaseConfigured } from './lib/supabase'
-import { LayoutDashboard, School, KeyRound, Users, LogOut, Plus, RefreshCw, Search, Copy, CheckCircle2, AlertCircle, Menu, X, GraduationCap, ShieldCheck, Clock3, Globe2 } from 'lucide-react'
+import { LayoutDashboard, School, KeyRound, Users, LogOut, Plus, RefreshCw, Search, Copy, CheckCircle2, AlertCircle, Menu, X, GraduationCap, ShieldCheck, Clock3, Globe2, Eye, EyeOff, ArrowRight, Sparkles, BookOpen, LockKeyhole, Mail, UserRound } from 'lucide-react'
 
 const unitTemplates = [
   { level: 'primary', name: 'École primaire', manager_title: 'Directeur du primaire' },
@@ -29,7 +29,11 @@ export default function App() {
   const [schoolForm, setSchoolForm] = useState({ name: '', slug: '', email: '', phone: '', address: '', levels: ['primary','college','lycee'] })
   const [licenseDuration, setLicenseDuration] = useState('3')
   const [newCode, setNewCode] = useState('')
+  const [authMode, setAuthMode] = useState('login')
+  const [showPassword, setShowPassword] = useState(false)
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false)
   const [signIn, setSignIn] = useState({ email: '', password: '' })
+  const [signUp, setSignUp] = useState({ fullName: '', email: '', password: '', confirmPassword: '' })
 
   const platformRole = session?.user?.app_metadata?.platform_role
   const isFounder = platformRole === 'founder' || platformRole === 'super_admin'
@@ -76,6 +80,23 @@ export default function App() {
     if (e2) setError(e2.message)
     setLoading(false)
   }
+  async function handleSignUp(e) {
+    e.preventDefault(); setError(''); setNotice('')
+    if (signUp.password.length < 8) { setError('Le mot de passe doit contenir au moins 8 caractères.'); return }
+    if (signUp.password !== signUp.confirmPassword) { setError('Les deux mots de passe ne correspondent pas.'); return }
+    setLoading(true)
+    try {
+      const { data, error: signUpError } = await supabase.auth.signUp({
+        email: signUp.email.trim(), password: signUp.password,
+        options: { data: { full_name: signUp.fullName.trim() } }
+      })
+      if (signUpError) throw signUpError
+      if (data.session) { setSession(data.session); setNotice('Compte créé. Vérifie ton adresse e-mail si une confirmation est demandée.') }
+      else { setNotice('Compte créé. Consulte ta boîte e-mail pour confirmer ton adresse avant de te connecter.'); setAuthMode('login'); setSignIn({ email: signUp.email.trim(), password: '' }) }
+      setSignUp({ fullName: '', email: '', password: '', confirmPassword: '' })
+    } catch (e2) { setError(e2.message || 'Impossible de créer le compte.') }
+    finally { setLoading(false) }
+  }
   async function handleSignOut() { await supabase.auth.signOut(); setSchools([]); setLicenses([]); setUnits([]) }
 
   async function createSchool(e) {
@@ -120,7 +141,42 @@ export default function App() {
 
   if (booting) return <Centered><LoaderText>Chargement sécurisé de LUMO SCHOOL…</LoaderText></Centered>
   if (!isSupabaseConfigured) return <Centered><Panel><Logo/><h1 className="mt-5 text-2xl font-black">Connexion Supabase manquante</h1><p className="mt-2 text-sm text-slate-500">Les variables de connexion ne sont pas présentes dans cet environnement Vercel. Vérifie les variables de prévisualisation de la branche feat/platform-foundation puis relance le déploiement.</p></Panel></Centered>
-  if (!session) return <Centered><Panel><Logo/><p className="mt-8 text-xs font-bold uppercase tracking-[.2em] text-cyan-700">Espace sécurisé</p><h1 className="mt-2 text-3xl font-black">Connexion à LUMO SCHOOL</h1><p className="mt-2 text-sm text-slate-500">Connecte-toi avec le compte LUMO SCHOOL autorisé.</p><form onSubmit={handleSignIn} className="mt-7 space-y-4"><Field label="Adresse e-mail"><input required type="email" autoComplete="username" value={signIn.email} onChange={e=>setSignIn({...signIn,email:e.target.value})} className="field" placeholder="nom@exemple.com"/></Field><Field label="Mot de passe"><input required type="password" autoComplete="current-password" value={signIn.password} onChange={e=>setSignIn({...signIn,password:e.target.value})} className="field" placeholder="••••••••"/></Field><button disabled={loading} className="primary w-full">{loading?'Connexion…':'Se connecter'} </button></form><Alerts error={error}/></Panel></Centered>
+  if (!session) return <div className="auth-shell">
+    <div className="auth-glow auth-glow-one"/><div className="auth-glow auth-glow-two"/>
+    <div className="auth-topbar"><Logo light/><div className="flex items-center gap-2 text-xs text-slate-300"><span className="hidden sm:inline">La gestion scolaire, autrement</span><span className="rounded-full border border-white/15 px-3 py-1.5">FR · EN · AR</span></div></div>
+    <div className="auth-layout">
+      <section className="auth-story"><div className="auth-pill"><Sparkles size={14}/> L'ÉDUCATION CONNECTÉE</div>
+        <h1>Chaque école mérite<br/><span>de voir plus loin.</span></h1>
+        <p>Une seule plateforme pour organiser, suivre et faire grandir votre communauté éducative.</p>
+        <div className="auth-feature-list">
+          <div className="auth-feature"><span><BookOpen size={19}/></span><div><strong>Tout votre établissement, au même endroit</strong><small>Élèves, enseignants, résultats et vie scolaire.</small></div></div>
+          <div className="auth-feature"><span><ShieldCheck size={19}/></span><div><strong>Des espaces sécurisés par rôle</strong><small>Chaque membre accède uniquement à son espace.</small></div></div>
+          <div className="auth-feature"><span><Globe2 size={19}/></span><div><strong>Une communauté internationale</strong><small>Une expérience pensée pour le français, l'anglais et l'arabe.</small></div></div>
+        </div>
+        <div className="auth-orbit orbit-a"/><div className="auth-orbit orbit-b"/>
+        <div className="auth-quote"><span>“</span><div><strong>Apprendre. Organiser. Réussir.</strong><small>LUMO SCHOOL · Une nouvelle vision de l'école</small></div></div>
+      </section>
+      <section className="auth-card-wrap"><div className="auth-card">
+        <div className="mb-6 flex items-center justify-between"><div><div className="text-xs font-bold uppercase tracking-[.18em] text-cyan-700">{authMode==='login'?'Ravi de vous revoir':'Bienvenue dans LUMO'}</div><h2 className="mt-2 text-2xl font-black tracking-tight text-slate-950">{authMode==='login'?'Connectez-vous':'Créer votre compte'}</h2><p className="mt-1 text-sm text-slate-500">{authMode==='login'?'Retrouvez votre espace de travail.':'Rejoignez votre communauté éducative.'}</p></div><div className="auth-card-icon"><GraduationCap size={23}/></div></div>
+        <div className="auth-tabs"><button type="button" onClick={()=>{setAuthMode('login');setError('');setNotice('')}} className={authMode==='login'?'auth-tab active':'auth-tab'}>Connexion</button><button type="button" onClick={()=>{setAuthMode('signup');setError('');setNotice('')}} className={authMode==='signup'?'auth-tab active':'auth-tab'}>Créer un compte</button></div>
+        {authMode==='login' ? <form onSubmit={handleSignIn} className="mt-6 space-y-4 auth-form">
+          <Field label="Adresse e-mail"><div className="auth-input-wrap"><Mail size={17}/><input required type="email" autoComplete="username" value={signIn.email} onChange={e=>setSignIn({...signIn,email:e.target.value})} className="auth-input" placeholder="vous@exemple.com"/></div></Field>
+          <Field label="Mot de passe"><div className="auth-input-wrap"><LockKeyhole size={17}/><input required type={showPassword?'text':'password'} autoComplete="current-password" value={signIn.password} onChange={e=>setSignIn({...signIn,password:e.target.value})} className="auth-input" placeholder="Votre mot de passe"/><button type="button" className="auth-eye" onClick={()=>setShowPassword(!showPassword)} aria-label="Afficher ou masquer le mot de passe">{showPassword?<EyeOff size={17}/>:<Eye size={17}/>}</button></div></Field>
+          <button disabled={loading} className="auth-submit">{loading?'Connexion…':<>Se connecter <ArrowRight size={17}/></>}</button>
+        </form> : <form onSubmit={handleSignUp} className="mt-5 space-y-3 auth-form">
+          <Field label="Nom complet"><div className="auth-input-wrap"><UserRound size={17}/><input required minLength={2} autoComplete="name" value={signUp.fullName} onChange={e=>setSignUp({...signUp,fullName:e.target.value})} className="auth-input" placeholder="Votre nom complet"/></div></Field>
+          <Field label="Adresse e-mail"><div className="auth-input-wrap"><Mail size={17}/><input required type="email" autoComplete="email" value={signUp.email} onChange={e=>setSignUp({...signUp,email:e.target.value})} className="auth-input" placeholder="vous@exemple.com"/></div></Field>
+          <Field label="Mot de passe"><div className="auth-input-wrap"><LockKeyhole size={17}/><input required minLength={8} type={showPassword?'text':'password'} autoComplete="new-password" value={signUp.password} onChange={e=>setSignUp({...signUp,password:e.target.value})} className="auth-input" placeholder="8 caractères minimum"/><button type="button" className="auth-eye" onClick={()=>setShowPassword(!showPassword)} aria-label="Afficher ou masquer">{showPassword?<EyeOff size={17}/>:<Eye size={17}/>}</button></div></Field>
+          <Field label="Confirmer le mot de passe"><div className="auth-input-wrap"><LockKeyhole size={17}/><input required minLength={8} type={showConfirmPassword?'text':'password'} autoComplete="new-password" value={signUp.confirmPassword} onChange={e=>setSignUp({...signUp,confirmPassword:e.target.value})} className="auth-input" placeholder="Répétez le mot de passe"/><button type="button" className="auth-eye" onClick={()=>setShowConfirmPassword(!showConfirmPassword)} aria-label="Afficher ou masquer">{showConfirmPassword?<EyeOff size={17}/>:<Eye size={17}/>}</button></div></Field>
+          <p className="pt-1 text-[11px] leading-relaxed text-slate-500">Vos informations servent uniquement à créer et sécuriser votre accès à LUMO SCHOOL.</p>
+          <button disabled={loading} className="auth-submit">{loading?'Création du compte…':<>Créer mon compte <ArrowRight size={17}/></>}</button>
+        </form>}
+        <Alerts error={error} notice={notice}/>
+        <div className="auth-secure"><LockKeyhole size={13}/> Connexion sécurisée par Supabase Auth</div>
+        <p className="mt-5 text-center text-[11px] text-slate-400">© 2026 LUMO SCHOOL · Tous droits réservés</p>
+      </div></section>
+    </div>
+  </div>
   if (!isPlatformAdmin) return <Centered><Panel><div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-amber-50 text-amber-600"><ShieldCheck size={28}/></div><h1 className="mt-5 text-2xl font-black">Accès administrateur non autorisé</h1><p className="mt-2 text-sm text-slate-500">Le compte <strong>{userEmail}</strong> est connecté, mais aucun rôle de plateforme autorisé ne lui est attribué. Le Fondateur et l’administrateur de plateforme sont deux rôles distincts.</p><div className="mt-5 rounded-xl bg-slate-50 p-4 text-sm text-slate-600">Les rôles Fondateur et Administrateur plateforme sont attribués uniquement par une procédure administrative sécurisée. Ne place jamais un rôle privilégié dans User Metadata.</div><button onClick={handleSignOut} className="secondary mt-5 w-full"><LogOut size={16}/> Se déconnecter</button><Alerts error={error}/></Panel></Centered>
 
   const nav = [
