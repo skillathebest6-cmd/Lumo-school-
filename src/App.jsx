@@ -359,6 +359,7 @@ export default function App() {
   </div>
   if (isPlatformAdmin && demoWorkspace) return <SchoolAdminWorkspace workspace={demoWorkspace} userEmail={userEmail} onSignOut={()=>setDemoWorkspace(null)} language={lang}/>
   if (!isPlatformAdmin) {
+    if (schoolWorkspace?.schools && schoolWorkspace.role==='chef_de_classe') return <ClassLeaderWorkspace workspace={schoolWorkspace} userEmail={userEmail} onSignOut={handleSignOut} language={lang}/>
     if (schoolWorkspace?.schools && schoolWorkspace.role==='teacher') return <TeacherWorkspace workspace={schoolWorkspace} userEmail={userEmail} onSignOut={handleSignOut} language={lang}/>
     if (schoolWorkspace?.schools && ['student','parent'].includes(schoolWorkspace.role)) return <StudentParentWorkspace workspace={schoolWorkspace} userEmail={userEmail} onSignOut={handleSignOut} language={lang}/>
     if (schoolWorkspace?.schools && schoolWorkspace.role==='accountant') return <AccountantWorkspace workspace={schoolWorkspace} userEmail={userEmail} onSignOut={handleSignOut} language={lang}/>
@@ -650,6 +651,60 @@ function LeadershipWorkspace({workspace,userEmail,onSignOut,language='fr'}) {
   </div></div>
 }
 
+
+function ClassLeaderWorkspace({workspace,userEmail,onSignOut,language='fr'}) {
+ const school=workspace.schools||{}, classLabel=workspace.class_label||'';
+ const [students,setStudents]=useState([]),[attendance,setAttendance]=useState([]),[group,setGroup]=useState(null),[messages,setMessages]=useState([]);
+ const [tab,setTab]=useState('attendance'),[groupName,setGroupName]=useState('Groupe de classe'),[message,setMessage]=useState('');
+ const [busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('');
+ const [selectedDate,setSelectedDate]=useState(new Date().toISOString().slice(0,10));
+ const load=useCallback(async()=>{
+  setError('');
+  try{
+   const [st,at,gr]=await Promise.all([
+    supabase.from('students').select('id,student_number,first_name,last_name,class_label,status').eq('school_id',school.id).eq('class_label',classLabel).order('last_name'),
+    supabase.from('student_attendance').select('id,student_id,attendance_date,status,reason').eq('school_id',school.id).eq('attendance_date',selectedDate),
+    supabase.from('class_chat_groups').select('id,name,description,class_label').eq('school_id',school.id).eq('class_label',classLabel).maybeSingle()
+   ]);
+   for(const r of [st,at,gr])if(r.error)throw r.error;
+   setStudents(st.data||[]);setAttendance(at.data||[]);setGroup(gr.data||null);
+   if(gr.data){const {data,error:e}=await supabase.from('class_chat_messages').select('id,message,sender_id,created_at').eq('group_id',gr.data.id).order('created_at').limit(150);if(e)throw e;setMessages(data||[])}else setMessages([]);
+  }catch(e){setError(e.message||'Chargement impossible.')}
+ },[school.id,classLabel,selectedDate]);
+ useEffect(()=>{load()},[load]);
+ async function mark(st,status){
+  setBusy(true);setError('');
+  try{const {data:u,error:ue}=await supabase.auth.getUser();if(ue)throw ue;
+   const {error:e}=await supabase.from('student_attendance').upsert({school_id:school.id,student_id:st.id,attendance_date:selectedDate,status,recorded_by:u.user.id,reason:null},{onConflict:'student_id,attendance_date'});
+   if(e)throw e;setNotice('Présence enregistrée pour '+st.first_name+' '+st.last_name+'.');await load();
+  }catch(e){setError(e.message||'Pointage impossible.')}finally{setBusy(false)}
+ }
+ async function createGroup(e){
+  e.preventDefault();setBusy(true);setError('');
+  try{const {error:e}=await supabase.from('class_chat_groups').insert({school_id:school.id,class_label:classLabel,name:groupName.trim()});if(e)throw e;setNotice('Groupe de discussion créé.');await load()}
+  catch(e){setError(e.message||'Création impossible.')}finally{setBusy(false)}
+ }
+ async function sendMessage(e){
+  e.preventDefault();if(!group||!message.trim())return;setBusy(true);setError('');
+  try{const {data:u,error:ue}=await supabase.auth.getUser();if(ue)throw ue;
+   const {error:e}=await supabase.from('class_chat_messages').insert({group_id:group.id,school_id:school.id,class_label:classLabel,sender_id:u.user.id,message:message.trim()});
+   if(e)throw e;setMessage('');await load();
+  }catch(e){setError(e.message||'Envoi impossible.')}finally{setBusy(false)}
+ }
+ const count=status=>attendance.filter(a=>a.status===status).length;
+ return <div className="min-h-screen bg-[#f4f6fb] text-slate-900" dir={language==='ar'?'rtl':'ltr'}>
+  <header className="sticky top-0 z-20 flex items-center justify-between border-b bg-white px-4 py-3 md:px-8"><div><div className="text-[10px] font-bold uppercase tracking-widest text-violet-600">LUMO SCHOOL · CHEF DE CLASSE</div><h1 className="text-lg font-black">{school.name} · {classLabel}</h1></div><div className="flex items-center gap-3"><span className="hidden text-xs text-slate-500 sm:block">{userEmail}</span><button onClick={onSignOut} className="secondary"><LogOut size={15}/> Déconnexion</button></div></header>
+  <main className="mx-auto max-w-6xl p-4 md:p-8">
+   <div className="lumo-dashboard-hero rounded-3xl p-6 text-white"><div className="text-xs font-bold uppercase tracking-widest text-violet-200">Espace chef de classe</div><h2 className="mt-2 text-2xl font-black">Bienvenue dans {classLabel}</h2><p className="mt-2 text-sm text-slate-300">Gestion des présences et communication de ta classe. Aucun accès aux notes ou aux finances.</p></div>
+   {error&&<div className="mt-4 rounded-xl bg-rose-50 p-3 text-sm text-rose-700">{error}</div>}{notice&&<div className="mt-4 rounded-xl bg-emerald-50 p-3 text-sm text-emerald-700">{notice}</div>}
+   <div className="mt-5 grid gap-3 sm:grid-cols-4"><div className="lumo-panel">Élèves<strong className="mt-2 block text-3xl">{students.length}</strong></div><div className="lumo-panel">Présents<strong className="mt-2 block text-3xl text-emerald-600">{count('present')}</strong></div><div className="lumo-panel">Absents<strong className="mt-2 block text-3xl text-rose-600">{count('absent')}</strong></div><div className="lumo-panel">Retards<strong className="mt-2 block text-3xl text-amber-600">{count('late')}</strong></div></div>
+   <div className="mt-5 flex gap-2"><button onClick={()=>setTab('attendance')} className={'rounded-xl px-4 py-3 text-xs font-bold '+(tab==='attendance'?'bg-violet-700 text-white':'bg-white border')}>Faire l’appel</button><button onClick={()=>setTab('chat')} className={'rounded-xl px-4 py-3 text-xs font-bold '+(tab==='chat'?'bg-violet-700 text-white':'bg-white border')}>Groupe de discussion</button></div>
+   {tab==='attendance'&&<section className="lumo-panel mt-4"><div className="flex flex-wrap items-center justify-between gap-3"><h3 className="font-black">Registre des présences</h3><input type="date" className="field max-w-48" value={selectedDate} onChange={e=>setSelectedDate(e.target.value)}/></div><div className="mt-4 divide-y">{students.map(st=>{const r=attendance.find(a=>a.student_id===st.id);return <div key={st.id} className="flex flex-wrap items-center justify-between gap-3 py-3"><div><div className="font-bold">{st.first_name} {st.last_name}</div><div className="text-xs text-slate-500">{st.student_number||'—'} · {r?.status||'Non pointé'}</div></div><div className="flex flex-wrap gap-2"><button disabled={busy} onClick={()=>mark(st,'present')} className="rounded-lg bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-700">Présent</button><button disabled={busy} onClick={()=>mark(st,'absent')} className="rounded-lg bg-rose-50 px-3 py-2 text-xs font-bold text-rose-700">Absent</button><button disabled={busy} onClick={()=>mark(st,'late')} className="rounded-lg bg-amber-50 px-3 py-2 text-xs font-bold text-amber-700">Retard</button><button disabled={busy} onClick={()=>mark(st,'excused')} className="rounded-lg bg-sky-50 px-3 py-2 text-xs font-bold text-sky-700">Justifié</button></div></div>})}</div></section>}
+   {tab==='chat'&&<section className="lumo-panel mt-4"><h3 className="font-black">Groupe de discussion · {classLabel}</h3>{!group?<form onSubmit={createGroup} className="mt-4 flex flex-wrap gap-3"><input required minLength={3} maxLength={80} className="field max-w-sm" value={groupName} onChange={e=>setGroupName(e.target.value)} placeholder="Nom du groupe"/><button disabled={busy} className="primary">Créer le groupe</button></form>:<><div className="mt-3 rounded-xl bg-violet-50 p-3 font-bold text-violet-900">{group.name}</div><div className="mt-3 max-h-96 space-y-3 overflow-y-auto rounded-xl bg-slate-50 p-3">{messages.map(m=><div key={m.id} className="rounded-xl bg-white p-3"><p className="text-sm">{m.message}</p><small className="text-slate-400">{new Date(m.created_at).toLocaleString('fr-FR')}</small></div>)}{!messages.length&&<p className="py-6 text-center text-sm text-slate-400">Le groupe est prêt. Écris le premier message.</p>}</div><form onSubmit={sendMessage} className="mt-3 flex gap-2"><input required maxLength={2000} className="field" value={message} onChange={e=>setMessage(e.target.value)} placeholder="Écrire un message…"/><button disabled={busy||!message.trim()} className="primary"><Send size={15}/> Envoyer</button></form></>}</section>}
+  </main>
+ </div>
+}
+
 function TeacherWorkspace({workspace,userEmail,onSignOut,language='fr'}) {
   const school=workspace.schools||{}
   const [userId,setUserId]=useState('')
@@ -921,6 +976,7 @@ function SchoolAdminWorkspace({workspace,userEmail,onSignOut,language='fr'}) {
     e.preventDefault();setError('');setNotice('');setGeneratedInvitation(null)
     const role=invitationForm.role
     if(role==='teacher'&&(!invitationForm.class_label.trim()||!invitationForm.subject_label.trim())){setError('Pour un enseignant, précise la classe et la matière.');return}
+    if(role==='chef_de_classe'&&!invitationForm.class_label.trim()){setError('Pour un chef de classe, précise la classe à gérer.');return}
     if((role==='director'||role==='deputy_director')&&!invitationForm.unit_id){setError('Sélectionne l’unité que le directeur va superviser.');return}
     if((role==='student'||role==='parent')&&!invitationForm.student_id){setError('Sélectionne le dossier de l’élève à rattacher.');return}
     setSaving(true)
@@ -1194,9 +1250,9 @@ function SchoolAdminWorkspace({workspace,userEmail,onSignOut,language='fr'}) {
         {section==='staff'&&<section className="space-y-5">
           <div className="lumo-panel"><div className="flex items-center gap-3"><div className="grid h-11 w-11 place-items-center rounded-xl bg-violet-50 text-violet-700"><KeyRound size={20}/></div><div><h3 className="font-black text-[#17243b]">Inviter un membre de l’établissement</h3><p className="mt-1 text-xs text-slate-500">Le membre crée son compte avec le code personnel et rejoint automatiquement votre école avec son rôle.</p></div></div>
             <form onSubmit={createSchoolInvitation} className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-              <Field label="Rôle attribué"><select className="field" value={invitationForm.role} onChange={e=>setInvitationForm({...invitationForm,role:e.target.value,unit_id:'',class_label:'',subject_label:'',student_id:''})}><option value="teacher">Enseignant</option><option value="director">Directeur d’unité</option><option value="deputy_director">Directeur adjoint</option><option value="general_secretary">Secrétaire général</option><option value="accountant">Comptable</option><option value="student">Élève</option><option value="parent">Parent / tuteur</option></select></Field>
+              <Field label="Rôle attribué"><select className="field" value={invitationForm.role} onChange={e=>setInvitationForm({...invitationForm,role:e.target.value,unit_id:'',class_label:'',subject_label:'',student_id:''})}><option value="teacher">Enseignant</option><option value="chef_de_classe">Chef de classe</option><option value="director">Directeur d’unité</option><option value="deputy_director">Directeur adjoint</option><option value="general_secretary">Secrétaire général</option><option value="accountant">Comptable</option><option value="student">Élève</option><option value="parent">Parent / tuteur</option></select></Field>
               {(invitationForm.role==='director'||invitationForm.role==='deputy_director')&&<Field label="Unité à superviser"><select required className="field" value={invitationForm.unit_id} onChange={e=>setInvitationForm({...invitationForm,unit_id:e.target.value})}><option value="">Choisir une unité</option>{units.filter(u=>u.is_active).map(u=><option key={u.id} value={u.id}>{u.name}</option>)}</select></Field>}
-              {(invitationForm.role==='student'||invitationForm.role==='parent')&&<Field label="Dossier élève à rattacher"><select required className="field" value={invitationForm.student_id} onChange={e=>setInvitationForm({...invitationForm,student_id:e.target.value})}><option value="">Sélectionner un élève</option>{students.filter(st=>invitationForm.role==='student'?!st.profile_id:true).map(st=><option key={st.id} value={st.id}>{st.first_name} {st.last_name} · {st.class_label||'Sans classe'}</option>)}</select></Field>}{invitationForm.role==='teacher'&&<><Field label="Classe attribuée"><input required list="lumo-class-options" className="field" value={invitationForm.class_label} onChange={e=>setInvitationForm({...invitationForm,class_label:e.target.value})} placeholder="Ex. Terminale A"/></Field><Field label="Matière enseignée"><input required className="field" value={invitationForm.subject_label} onChange={e=>setInvitationForm({...invitationForm,subject_label:e.target.value})} placeholder="Ex. Mathématiques"/></Field></>}
+              {(invitationForm.role==='student'||invitationForm.role==='parent')&&<Field label="Dossier élève à rattacher"><select required className="field" value={invitationForm.student_id} onChange={e=>setInvitationForm({...invitationForm,student_id:e.target.value})}><option value="">Sélectionner un élève</option>{students.filter(st=>invitationForm.role==='student'?!st.profile_id:true).map(st=><option key={st.id} value={st.id}>{st.first_name} {st.last_name} · {st.class_label||'Sans classe'}</option>)}</select></Field>}{invitationForm.role==='chef_de_classe'&&<Field label="Classe du chef de classe"><input required list="lumo-class-options" className="field" value={invitationForm.class_label} onChange={e=>setInvitationForm({...invitationForm,class_label:e.target.value})} placeholder="Ex. Terminale A"/></Field>}{invitationForm.role==='teacher'&&<><Field label="Classe attribuée"><input required list="lumo-class-options" className="field" value={invitationForm.class_label} onChange={e=>setInvitationForm({...invitationForm,class_label:e.target.value})} placeholder="Ex. Terminale A"/></Field><Field label="Matière enseignée"><input required className="field" value={invitationForm.subject_label} onChange={e=>setInvitationForm({...invitationForm,subject_label:e.target.value})} placeholder="Ex. Mathématiques"/></Field></>}
               <Field label="Validité du code"><select className="field" value={invitationForm.expires_days} onChange={e=>setInvitationForm({...invitationForm,expires_days:e.target.value})}><option value="1">24 heures</option><option value="7">7 jours</option><option value="14">14 jours</option><option value="30">30 jours</option></select></Field>
               <div className="flex items-end"><button disabled={saving} className="primary w-full"><KeyRound size={16}/>{saving?'Génération…':'Générer le code d’accès'}</button></div>
             </form>
