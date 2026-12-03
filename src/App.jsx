@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { supabase, isSupabaseConfigured } from './lib/supabase'
-import { LayoutDashboard, School, KeyRound, Users, LogOut, Plus, RefreshCw, Search, Copy, CheckCircle2, AlertCircle, Menu, X, GraduationCap, ShieldCheck, Clock3, Globe2, Eye, EyeOff, ArrowRight, Sparkles, BookOpen, LockKeyhole, Mail, UserRound } from 'lucide-react'
+import { LayoutDashboard, School, KeyRound, Users, LogOut, Plus, RefreshCw, Search, Copy, CheckCircle2, AlertCircle, Menu, X, GraduationCap, ShieldCheck, Clock3, Globe2, Eye, EyeOff, ArrowRight, Sparkles, BookOpen, LockKeyhole, Mail, UserRound, Send, Bot } from 'lucide-react'
 
 const unitTemplates = [
   { level: 'primary', name: 'École primaire', manager_title: 'Directeur du primaire' },
@@ -299,6 +299,7 @@ export default function App() {
       <p className="mt-2 text-sm text-slate-500">Votre établissement est bien associé à ce compte. Vous êtes connecté en tant que <strong>{schoolWorkspace.role}</strong>.</p>
       <div className="mt-5 rounded-xl bg-slate-50 p-4 text-sm text-slate-600"><div className="flex justify-between"><span>Statut</span><strong>{schoolWorkspace.schools.status}</strong></div><div className="mt-2 flex justify-between"><span>Licence valable jusqu’au</span><strong>{date(schoolWorkspace.schools.license_expires_at)}</strong></div></div>
       <p className="mt-4 text-xs leading-relaxed text-slate-500">L’activation est terminée. Les modules de gestion scolaire seront accessibles depuis cet espace au fur et à mesure de leur mise en service.</p>
+      <YasmineChat userRole={schoolWorkspace.role} schoolName={schoolWorkspace.schools.name} language={lang}/>
     </> : <>
       <div className="mt-7 flex h-14 w-14 items-center justify-center rounded-2xl bg-amber-50 text-amber-600"><ShieldCheck size={28}/></div>
       <h1 className="mt-5 text-2xl font-black">Aucun établissement associé</h1>
@@ -338,6 +339,7 @@ export default function App() {
         {page==='admins' && isFounder && <section className="panel"><div className="mb-5"><h3 className="font-extrabold">Administrateurs de la plateforme</h3><p className="mt-1 text-sm text-slate-500">Attribue ou retire le rôle opérationnel. Ces comptes ne reçoivent jamais les droits du Fondateur.</p></div><form onSubmit={e=>{e.preventDefault();managePlatformAdmin('grant')}} className="mb-6 flex flex-col gap-3 sm:flex-row"><input required type="email" className="field flex-1" placeholder="adresse@email.com" value={adminEmail} onChange={e=>setAdminEmail(e.target.value)}/><button disabled={loading} className="primary"><Plus size={17}/> Ajouter un administrateur</button></form><div className="overflow-x-auto"><table className="w-full min-w-[520px] text-left text-sm"><thead><tr className="border-b text-[11px] uppercase tracking-wide text-slate-400"><th className="px-3 py-3">Adresse e-mail</th><th className="px-3 py-3">Dernière connexion</th><th className="px-3 py-3">Action</th></tr></thead><tbody>{platformAdmins.map(admin=><tr key={admin.id} className="border-b border-slate-100"><td className="px-3 py-4 font-semibold">{admin.email}</td><td className="px-3 py-4 text-xs text-slate-500">{date(admin.last_sign_in_at)}</td><td className="px-3 py-4"><button disabled={loading} onClick={()=>{if(window.confirm('Retirer le rôle Administrateur plateforme à '+admin.email+' ?')){managePlatformAdmin('revoke', admin.email)}}} className="rounded-lg border border-rose-200 px-3 py-2 text-xs font-bold text-rose-700">Retirer l’accès</button></td></tr>)}</tbody></table>{platformAdmins.length===0&&<Empty>Aucun administrateur délégué pour le moment.</Empty>}</div><p className="mt-4 text-xs text-slate-400">La personne doit d’abord créer un compte LUMO SCHOOL avec son adresse e-mail. Elle devra ensuite se reconnecter pour actualiser ses droits.</p></section>}
         {page==='audit' && isFounder && <section className="panel"><div className="mb-4"><h3 className="font-extrabold">Journal des actions sensibles</h3><p className="mt-1 text-xs text-slate-500">Historique réservé au Fondateur · 100 dernières opérations</p></div>{auditLogs.length ? <div className="overflow-x-auto"><table className="w-full min-w-[600px] text-left text-sm"><thead><tr className="border-b text-[11px] uppercase tracking-wide text-slate-400"><th className="px-3 py-3">Action</th><th className="px-3 py-3">Objet</th><th className="px-3 py-3">Détails</th><th className="px-3 py-3">Date</th></tr></thead><tbody>{auditLogs.map(log=><tr key={log.id} className="border-b border-slate-100"><td className="px-3 py-3 font-semibold">{log.action}</td><td className="px-3 py-3">{log.entity_type}</td><td className="px-3 py-3 text-xs text-slate-500">{JSON.stringify(log.metadata || {})}</td><td className="px-3 py-3 text-xs text-slate-500">{date(log.created_at)}</td></tr>)}</tbody></table></div> : <Empty>Aucune action enregistrée pour le moment.</Empty>}</section>}
         {page==='units' && <section className="panel"><h3 className="font-extrabold">Hiérarchie des établissements</h3><p className="mt-1 text-sm text-slate-500">Chaque responsable est limité à son unité. Les nominations nominatives seront activées avec le module d’invitation des comptes.</p><div className="mt-5 space-y-3">{schools.map(s=><div key={s.id} className="rounded-xl border border-slate-200 p-4"><div className="font-bold">{s.name}</div><div className="mt-3 grid gap-2 sm:grid-cols-2 xl:grid-cols-3">{units.filter(u=>u.school_id===s.id).map(u=><div key={u.id} className="rounded-lg bg-slate-50 p-3"><div className="text-xs font-bold text-cyan-800">{u.manager_title}</div><div className="mt-1 text-sm font-semibold">{u.name}</div><div className="mt-1 text-[11px] text-slate-500">{u.is_active?'Unité active':'Unité inactive'} · Responsable non nommé</div></div>)}</div></div>)}{schools.length===0&&<Empty>Les unités apparaîtront après la création du premier établissement.</Empty>}</div></section>}
+        <YasmineChat userRole={isFounder?'Fondateur':'Administrateur plateforme'} schoolName="" language={lang}/>
         <footer className="mt-8 flex flex-col items-center justify-between gap-2 border-t border-slate-200 pt-5 text-[11px] text-slate-400 sm:flex-row"><span>© 2026 LUMO SCHOOL · {workspaceTitle}</span><span className="flex items-center gap-1"><Globe2 size={13}/> Données synchronisées avec Supabase</span></footer>
       </div>
     </main>
@@ -345,6 +347,34 @@ export default function App() {
   </div>
 }
 
+function YasmineChat({userRole,schoolName,language='fr'}) {
+  const [open,setOpen] = useState(false)
+  const [input,setInput] = useState('')
+  const [sending,setSending] = useState(false)
+  const [messages,setMessages] = useState([{role:'assistant',content:'Bonjour ! Je suis Yasmine Kaba, votre assistante IA LUMO SCHOOL. Comment puis-je vous aider aujourd’hui ?'}])
+  async function sendMessage(e) {
+    e?.preventDefault(); const prompt=input.trim(); if(!prompt || sending) return
+    const next=[...messages,{role:'user',content:prompt}]; setMessages(next);setInput('');setSending(true)
+    try {
+      const {data,error}=await supabase.functions.invoke('yasmine-assistant',{body:{messages:next.slice(-12).map(({role,content})=>({role,content})),language,userRole,schoolName}})
+      if(error) throw error; if(data?.error) throw new Error(data.error)
+      setMessages(current=>[...current,{role:'assistant',content:data.reply || 'Je n’ai pas pu formuler une réponse. Réessayez.'}])
+    } catch(err) {
+      const msg=String(err.message||''); setMessages(current=>[...current,{role:'assistant',content:msg.includes('OPENAI_API_KEY')?'Mon moteur IA doit encore être configuré par le Fondateur. Ajoutez la clé API du fournisseur IA dans les secrets Supabase pour activer mes réponses.':'Je rencontre un problème de connexion. Réessayez dans quelques instants.'}])
+    } finally {setSending(false)}
+  }
+  return <div className="fixed bottom-5 right-5 z-[60]">
+    {open && <section className="mb-3 flex h-[min(590px,78vh)] w-[min(380px,calc(100vw-28px))] flex-col overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-2xl">
+      <header className="flex items-center gap-3 bg-[#101c35] px-4 py-4 text-white"><div className="grid h-10 w-10 place-items-center rounded-2xl bg-cyan-400 text-slate-950"><Bot size={22}/></div><div className="min-w-0 flex-1"><div className="font-extrabold">Yasmine Kaba</div><div className="text-[11px] text-cyan-100">Assistante IA · LUMO SCHOOL</div></div><button onClick={()=>setOpen(false)} aria-label="Fermer Yasmine" className="rounded-lg p-2 text-white/80 hover:bg-white/10"><X size={18}/></button></header>
+      <div className="flex-1 space-y-3 overflow-y-auto bg-slate-50 p-3"><div className="mx-auto mb-3 max-w-[270px] text-center text-[10px] leading-relaxed text-slate-400">Connectée à votre espace {schoolName ? '· '+schoolName : ''}. Ne partagez pas de mots de passe ni de données sensibles.</div>
+        {messages.map((m,i)=><div key={i} className={m.role==='user'?'ml-8 rounded-2xl rounded-br-sm bg-[#10213d] p-3 text-sm text-white':'mr-6 rounded-2xl rounded-bl-sm border border-slate-200 bg-white p-3 text-sm leading-relaxed text-slate-700'}>{m.content}</div>)}
+        {sending&&<div className="mr-12 rounded-2xl bg-white p-3 text-xs text-slate-400">Yasmine réfléchit…</div>}
+      </div>
+      <form onSubmit={sendMessage} className="flex items-end gap-2 border-t border-slate-100 bg-white p-3"><textarea rows="1" maxLength="2000" value={input} onChange={e=>setInput(e.target.value)} placeholder="Écrivez à Yasmine…" className="max-h-24 min-h-11 flex-1 resize-y rounded-xl border border-slate-200 px-3 py-3 text-sm outline-none focus:border-cyan-500"/><button disabled={sending||!input.trim()} className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-cyan-600 text-white disabled:opacity-40" aria-label="Envoyer"><Send size={17}/></button></form>
+    </section>}
+    <button onClick={()=>setOpen(!open)} className="ml-auto flex items-center gap-2 rounded-full bg-[#10213d] px-4 py-3 text-sm font-bold text-white shadow-xl ring-4 ring-cyan-100 transition hover:-translate-y-1 hover:bg-cyan-800"><span className="grid h-7 w-7 place-items-center rounded-full bg-cyan-300 text-slate-950"><Sparkles size={16}/></span>{open?'Fermer':'Yasmine Kaba'}</button>
+  </div>
+}
 function Logo({light=false}) { return <div className="flex items-center gap-3"><div className="flex h-11 w-11 items-center justify-center rounded-xl bg-cyan-400 text-slate-950"><GraduationCap size={25}/></div><div><div className={`text-xl font-black tracking-tight ${light?'text-white':'text-slate-950'}`}>LUMO<span className="text-cyan-500">.</span></div><div className={`text-[9px] font-bold tracking-[.2em] ${light?'text-slate-400':'text-slate-400'}`}>SCHOOL MANAGEMENT</div></div></div> }
 function Centered({children}) { return <div className="flex min-h-screen items-center justify-center bg-[#f5f7fb] p-4">{children}</div> }
 function Panel({children}) { return <div className="w-full max-w-md rounded-3xl border border-slate-200 bg-white p-7 shadow-xl">{children}</div> }
