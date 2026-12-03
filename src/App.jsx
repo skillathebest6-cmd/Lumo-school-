@@ -82,9 +82,17 @@ export default function App() {
   const schoolName = id => schools.find(s => s.id === id)?.name || 'Non attribuée'
 
   async function handleSignIn(e) {
-    e.preventDefault(); setError(''); setLoading(true)
-    const { error: e2 } = await supabase.auth.signInWithPassword(signIn)
+    e.preventDefault(); setError(''); setNotice(''); setLoading(true)
+    const { data, error: e2 } = await supabase.auth.signInWithPassword(signIn)
     if (e2) setError(e2.message)
+    else if ((data.user?.email || '').toLowerCase() === 'skilakamara@gmail.com') {
+      const { data: activation, error: activationError } = await supabase.functions.invoke('initialize-founder')
+      if (activationError) setNotice('Connexion réussie. Si ton adresse est confirmée, actualise la page pour vérifier l’activation Fondateur.')
+      else if (activation?.success) {
+        await supabase.auth.refreshSession()
+        setNotice(activation.message || 'Espace Fondateur activé.')
+      } else if (activation?.error) setNotice(activation.error)
+    }
     setLoading(false)
   }
   async function handleSignUp(e) {
@@ -98,8 +106,20 @@ export default function App() {
         options: { data: { full_name: signUp.fullName.trim() } }
       })
       if (signUpError) throw signUpError
-      if (data.session) { setSession(data.session); setNotice('Compte créé. Vérifie ton adresse e-mail si une confirmation est demandée.') }
-      else { setNotice('Compte créé. Consulte ta boîte e-mail pour confirmer ton adresse avant de te connecter.'); setAuthMode('login'); setSignIn({ email: signUp.email.trim(), password: '' }) }
+      if (data.session) {
+        setSession(data.session)
+        if (signUp.email.trim().toLowerCase() === 'skilakamara@gmail.com') {
+          const { data: activation, error: activationError } = await supabase.functions.invoke('initialize-founder')
+          if (!activationError && activation?.success) {
+            await supabase.auth.refreshSession()
+            setNotice(activation.message || 'Espace Fondateur activé.')
+          } else setNotice('Compte créé. Vérifie ton adresse e-mail, puis reconnecte-toi pour activer ton espace Fondateur.')
+        } else setNotice('Compte créé. Vérifie ton adresse e-mail si une confirmation est demandée.')
+      } else {
+        setNotice('Compte créé. Consulte ta boîte e-mail pour confirmer ton adresse avant de te connecter.')
+        setAuthMode('login')
+        setSignIn({ email: signUp.email.trim(), password: '' })
+      }
       setSignUp({ fullName: '', email: '', password: '', confirmPassword: '' })
     } catch (e2) { setError(e2.message || 'Impossible de créer le compte.') }
     finally { setLoading(false) }
