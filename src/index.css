@@ -68,3 +68,23 @@
 .action-card:hover{border-color:#a5eaf0;background:#f3fcfd;transform:translateX(2px)}
 .icon-btn{border-radius:12px;transition:all .18s}
 .metric-card{border:1px solid #e5ebf2;border-radius:20px;background:linear-gradient(145deg,#fff,#fbfdff);padding:20px;box-shadow:0 8px 26px #10213d08}
+
+
+/* LUMO SCHOOL v2 — clearer navigation and progress dashboard */
+.lumo-workspace{background:radial-gradient(ellipse at 92% 0%,#e0f6f7 0,transparent 26%),linear-gradient(180deg,#f8fafc 0%,#f1f5f9 100%)}
+.lumo-sidebar{width:288px;min-width:288px;min-height:100vh;position:sticky;top:0;height:100vh;overflow-y:auto}
+.lumo-nav-item{min-height:46px;white-space:nowrap;flex-wrap:nowrap;overflow:visible}
+.lumo-nav-item span{display:block!important;visibility:visible!important;opacity:1!important;color:inherit!important;font-size:13px!important;line-height:1.35!important}
+.lumo-nav-active{font-weight:850}
+.lumo-topbar{position:sticky;top:0;z-index:30}
+.lumo-hero{position:relative;isolation:isolate;background:linear-gradient(112deg,#0d1b34 0%,#123c52 58%,#087e8b 100%);box-shadow:0 18px 42px #10213d18}
+.lumo-hero-orb{position:absolute;z-index:-1;width:240px;height:240px;right:14%;top:-150px;border:1px solid #a5f3fc35;border-radius:50%;box-shadow:0 0 0 34px #a5f3fc08,0 0 0 70px #a5f3fc06}
+.lumo-progress-panel{border:1px solid #e4ebf2;border-radius:22px;background:#fff;padding:22px;box-shadow:0 8px 26px #10213d08}
+.lumo-progress-icon{display:grid;place-items:center;width:42px;height:42px;border-radius:14px;background:#e3f9fb;color:#087e8b}
+.lumo-progress-icon.mint{background:#e7f8ef;color:#15945b}
+.lumo-progress-track{height:10px;overflow:hidden;border-radius:99px;background:#edf2f7}
+.lumo-progress-fill{height:100%;border-radius:99px;background:linear-gradient(90deg,#0e7490,#22d3ee);transition:width .35s ease}
+.lumo-progress-fill.mint{background:linear-gradient(90deg,#0f9f6e,#6ee7b7)}
+.lumo-workspace .panel{border-radius:21px;border-color:#e5ebf2;box-shadow:0 8px 28px #10213d08}
+.lumo-workspace .lumo-stat{min-width:0}
+@media(max-width:767px){.lumo-sidebar{position:fixed;inset:0;width:min(88vw,320px);min-width:0;height:100dvh;z-index:50}.lumo-hero{border-radius:20px}.lumo-progress-panel{padding:16px}}
