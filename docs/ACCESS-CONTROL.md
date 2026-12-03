@@ -1,47 +1,56 @@
-# LUMO SCHOOL — foundation technique
+# LUMO SCHOOL — architecture hiérarchique et contrôle d'accès
 
-## Architecture et règles d'accès
+## Autorité et organisation
 
-LUMO SCHOOL est un SaaS multi-écoles. Chaque donnée métier porte un `school_id`. Les règles Row Level Security (RLS) de PostgreSQL sont obligatoires : masquer un bouton dans l'interface ne constitue jamais une autorisation.
+Le **Fondateur** est l'autorité suprême de la plateforme LUMO SCHOOL. Son rôle `super_admin` est global et réservé à son compte par `auth.users.app_metadata.platform_role`, configuré par un processus administrateur de confiance. Il supervise les établissements, licences, abonnements, paramètres et responsables. Aucun compte créé depuis l'application ne peut s'attribuer ce rôle.
 
-### Rôles et limites
+Dans chaque établissement, l'organisation peut être répartie en unités pédagogiques indépendantes :
+- Primaire — Directeur de l'école primaire.
+- Collège — Directeur général (DG) du collège.
+- Lycée — Proviseur du lycée.
+- Enseignement technique — Directeur de l'enseignement technique.
+- Enseignement supérieur — Recteur.
 
-| Rôle | Accès autorisé | Limites |
-|---|---|---|
-| Super Admin plateforme | Toutes les écoles, statuts, licences et abonnements; émission/révocation de codes | Compte réservé à l'exploitant de la plateforme; aucun accès par simple inscription |
-| Directeur | Espace de son école; élèves, personnel, classes, matières, emplois du temps, paramètres et rapports | Ne voit/modifie aucune autre école; ne peut pas émettre de licences plateforme |
-| Enseignant | Ses classes/matières affectées; présence, devoirs, évaluations et notes selon affectations | Pas de gestion des licences, finances globales, ni des autres écoles |
-| Élève | Son profil, emploi du temps, devoirs, résultats et annonces publiées | Lecture de ses propres informations; aucune modification des notes ou données administratives |
-| Parent | Enfants explicitement reliés à son compte; absences, résultats, annonces et reçus publiés | Ne voit aucun autre élève; ne modifie pas les dossiers ou notes |
-| Comptable | Frais, encaissements, reçus, soldes et rapports financiers de son école | Pas d'accès aux paramètres plateforme, licences ou notes pédagogiques |
+Chaque unité peut aussi avoir un Directeur adjoint et un Secrétaire général. Les enseignants et comptables peuvent être rattachés à une unité. Les intitulés et unités activées sont configurables par établissement.
 
-Les rôles sont attribués dans `school_memberships`, école par école. Une personne peut avoir des rôles différents dans deux écoles distinctes, sans jamais franchir leurs frontières de données.
+## Périmètres de responsabilité
 
-## Parcours d'accès
+| Fonction | Périmètre | Pouvoirs principaux | Limites |
+|---|---|---|---|
+| Fondateur | Toute la plateforme et tous les établissements | Contrôle global, licences, abonnements, paramètres, nomination/révocation des responsables | Compte privilégié non auto-attribuable |
+| Directeur d'établissement | Établissement entier | Configure les unités et gère les adhésions de son établissement | Aucun contrôle des autres établissements ni des licences globales |
+| Directeur primaire | Unité primaire | Élèves, classes, personnel, calendrier, résultats et rapports du primaire | Aucun accès de gestion aux unités collège/lycée |
+| DG collège | Unité collège | Gestion pédagogique et administrative du collège | Aucun accès de gestion aux autres unités |
+| Proviseur | Unité lycée | Gestion pédagogique et administrative du lycée | Aucun accès de gestion aux autres unités |
+| Directeur technique / Recteur | Unité correspondante | Gestion de son unité | Aucun accès de gestion aux autres unités |
+| Directeur adjoint | Unité affectée | Délégation opérationnelle selon permissions | Pas de privilèges de fondateur ni de gestion globale |
+| Secrétaire général | Unité affectée | Suivi administratif et documents | Pas de gestion des licences ou des notes |
+| Enseignant | Classes et matières affectées | Présences, devoirs, évaluations et notes selon affectations | Pas d'accès aux autres classes ou unités |
+| Comptable | Périmètre financier affecté | Frais, paiements, reçus et rapports | Pas de gestion pédagogique |
+| Élève / Parent | Données propres ou enfants liés | Consultation des informations autorisées | Aucune gestion administrative |
 
-1. Le Super Admin se connecte avec son compte. Son rôle plateforme doit être défini par un administrateur de confiance dans `auth.users.app_metadata` (`platform_role: super_admin`); aucun utilisateur ne peut se l'attribuer depuis son profil.
-2. Le Super Admin génère un code de 3, 6 ou 9 mois via la fonction sécurisée `issue_license_code`. Le code en clair n'est retourné qu'une fois; seul son hash est conservé.
-3. Le responsable crée un compte puis soumet le code, le nom et le slug de son école via `redeem_license`. Le code est verrouillé et consommé une seule fois; le compte devient Directeur de cette école.
-4. Après connexion, l'application charge les adhésions du compte et n'affiche que les espaces autorisés.
-5. Les rôles des membres sont stockés par école dans `school_memberships`. L'écran d'invitation et l'attribution contrôlée des rôles sont encore à développer; aucun formulaire public ne doit permettre de choisir son propre rôle.
+## Modèle technique
 
-## État de cette livraison
+- `school_memberships` conserve l'adhésion au niveau de l'établissement et le rôle général.
+- `school_units` représente les unités primaire, collège, lycée, technique ou supérieur.
+- `school_unit_memberships` attribue un rôle à un utilisateur dans une unité précise.
+- Les données métier doivent porter `school_id` et, lorsqu'elles sont propres à un niveau, `unit_id`.
+- Les politiques PostgreSQL RLS constituent la véritable frontière de sécurité. Les permissions frontend ne servent qu'à adapter l'interface.
+- Les unités et adhésions sont isolées par établissement grâce aux clés étrangères composites et aux politiques RLS.
 
-Ces migrations posent le socle des profils, écoles, adhésions, rôles, licences, abonnements, liens parents-élèves et affectations enseignants. Les politiques RLS sont actives; les enseignants ne peuvent lire que les élèves des classes qui leur sont affectées. Les modules métier (notes, présence, paiements scolaires, messagerie, etc.), les invitations contrôlées, les interfaces de connexion/administration et les tests de sécurité restent à construire.
+## État de livraison et limites
+
+La migration 0003 ajoute les tables des unités et des adhésions hiérarchiques ainsi que leurs politiques RLS. Le fichier frontend décrit les rôles et leurs permissions d'interface.
+
+Cela ne signifie pas que toutes les interfaces d'administration, invitations, délégations, affectations, modules métier ou tests de sécurité sont terminés. Les responsables d'unité ne doivent pas encore administrer de vraies données scolaires tant que les tables métier n'appliquent pas toutes les politiques RLS basées sur l'unité et que les tests ne sont pas passés.
 
 ## Installation Supabase
 
-1. Dans Supabase, ouvrir **SQL Editor** puis **New query**.
-2. Exécuter dans l'ordre `supabase/migrations/0001_platform_foundation.sql`, puis `supabase/migrations/0002_role_scope_and_licenses.sql`.
-3. Créer ton compte propriétaire dans Authentication.
-4. Faire définir `app_metadata.platform_role = super_admin` pour ton utilisateur par un processus administrateur de confiance. Ne pas modifier `user_metadata` pour ce rôle.
-5. Ne jamais mettre la clé `service_role` dans le navigateur ni dans GitHub.
+Appliquer dans SQL Editor, dans cet ordre :
+1. `supabase/migrations/0001_platform_foundation.sql`
+2. `supabase/migrations/0002_role_scope_and_licenses.sql`
+3. `supabase/migrations/0003_hierarchical_school_management.sql`
 
-## Variables d'environnement
+Créer ensuite le compte du Fondateur et faire définir son `app_metadata.platform_role = super_admin` par un processus administrateur de confiance. Ne jamais utiliser `user_metadata` pour attribuer le rôle fondateur.
 
-Copier `.env.example` vers `.env.local` en local. Dans Vercel, ajouter les variables dans Project → Settings → Environment Variables. Les valeurs réelles ne doivent pas être publiées dans le dépôt.
-
-- `VITE_SUPABASE_URL`
-- `VITE_SUPABASE_ANON_KEY`
-
-Le paiement Stripe/Chariow n'est volontairement pas inclus dans cette phase.
+Ne jamais exposer la clé `service_role` dans le navigateur, dans les variables `VITE_*` ou dans GitHub. Les paiements Stripe/Chariow restent reportés.
