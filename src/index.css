@@ -27,3 +27,31 @@
 @media(max-width:900px){.auth-layout{grid-template-columns:1fr;max-width:520px;gap:18px;margin-top:18px}.auth-story{padding:20px 0 0}.auth-story h1{font-size:clamp(36px,8vw,54px);margin:18px 0 12px}.auth-story>p{font-size:13px}.auth-feature-list{display:none}.auth-quote{display:none}.auth-orbit{width:130px;height:130px;right:2%;top:0}.orbit-b{width:190px;height:190px}.auth-card{max-width:520px}.auth-shell{padding-top:18px}}
 @media(max-width:480px){.auth-shell{padding-left:15px;padding-right:15px}.auth-topbar .text-xs{font-size:10px}.auth-story h1{font-size:38px}.auth-story>p{max-width:350px}.auth-card{border-radius:21px;padding:22px 19px}.auth-card h2{font-size:21px}}
 @media(prefers-reduced-motion:reduce){.auth-shell *, .auth-shell *:before,.auth-shell *:after{animation-duration:.01ms!important;animation-iteration-count:1!important;scroll-behavior:auto!important;transition-duration:.01ms!important}}
+
+/* LUMO SCHOOL — premium school management workspace */
+.lumo-workspace{background:radial-gradient(ellipse at 92% 0%,#dff8f8 0,transparent 28%),#f4f7fb}
+.lumo-sidebar{background:linear-gradient(165deg,#0b1930 0%,#102c43 58%,#0d4c59 100%);box-shadow:12px 0 40px #10213d0c}
+.lumo-nav-item{display:flex;width:100%;align-items:center;gap:12px;border:1px solid transparent;border-radius:13px;padding:12px 13px;text-align:left;font-size:13px;font-weight:650;color:#c4d1df;transition:all .18s}
+.lumo-nav-item:hover{background:#ffffff10;color:white}
+.lumo-nav-active{background:linear-gradient(100deg,#67e8f9,#a5f3fc);color:#10213d;box-shadow:0 8px 22px #22d3ee22}
+.lumo-nav-active:hover{color:#10213d;background:#a5f3fc}
+.lumo-topbar{border-bottom:1px solid #e5ebf2;background:#ffffffed;box-shadow:0 5px 24px #10213d06}
+.lumo-stat{border:1px solid #e5ebf2;border-radius:20px;background:linear-gradient(145deg,#fff,#fbfdff);padding:20px;box-shadow:0 8px 26px #10213d08;transition:transform .18s,box-shadow .18s}
+.lumo-stat:hover{transform:translateY(-2px);box-shadow:0 14px 32px #10213d10}
+.lumo-stat>div:first-child{font-size:12px;font-weight:650;color:#718096}
+.lumo-stat>strong{display:block;margin-top:17px;font-size:32px;line-height:1.1;font-weight:900;letter-spacing:-.04em;color:#12243b}
+.lumo-stat>small{display:block;margin-top:8px;font-size:11px;color:#9aa8b8}
+.lumo-stat-icon{display:grid;place-items:center;width:42px;height:42px;border-radius:14px;background:#e3f9fb;color:#087e8b}
+.lumo-stat-icon.mint{background:#e7f8ef;color:#15945b}.lumo-stat-icon.gold{background:#fff6df;color:#b7791f}.lumo-stat-icon.violet{background:#f1edff;color:#7054c5}
+.lumo-panel{border:1px solid #e5ebf2;border-radius:21px;background:#fff;padding:22px;box-shadow:0 8px 28px #10213d08}
+.lumo-avatar{display:grid;width:42px;height:42px;flex:none;place-items:center;border-radius:14px;background:linear-gradient(145deg,#dff8fa,#edf5ff);font-size:12px;font-weight:900;color:#087e8b}
+.lumo-action{display:flex;width:100%;align-items:center;gap:12px;border:1px solid #e7edf3;border-radius:14px;padding:14px;text-align:left;color:#087e8b;transition:all .18s}
+.lumo-action:hover{border-color:#a5eaf0;background:#f3fcfd;transform:translateX(2px)}
+.lumo-action span{min-width:0;flex:1}.lumo-action strong,.lumo-action small{display:block}.lumo-action strong{font-size:13px;color:#17243b}.lumo-action small{margin-top:4px;font-size:11px;color:#8a98a9}
+.lumo-primary{display:inline-flex;align-items:center;justify-content:center;gap:8px;border-radius:12px;background:linear-gradient(105deg,#10213d,#087e8b);padding:11px 16px;color:white;font-size:13px;font-weight:800;box-shadow:0 7px 18px #087e8b22;transition:transform .18s,filter .18s}
+.lumo-primary:hover{transform:translateY(-1px);filter:brightness(1.08)}.lumo-primary:disabled{opacity:.6;transform:none}
+.lumo-table-head{border-bottom:1px solid #e7edf3;color:#94a3b8;font-size:10px;font-weight:800;letter-spacing:.1em;text-transform:uppercase}
+.lumo-table-head th{padding:13px 12px}
+.lumo-info{border:1px solid #e8edf3;border-radius:15px;background:#f9fbfd;padding:16px}.lumo-info div{font-size:11px;color:#91a0b1}.lumo-info strong{display:block;margin-top:7px;font-size:14px;color:#17243b}
+.lumo-form-modal{border:1px solid #ffffffaa}.lumo-form-section{display:flex;align-items:center;gap:9px;border-bottom:1px solid #edf1f5;padding-bottom:11px;color:#0b7180;font-size:12px;font-weight:850;letter-spacing:.03em}
+@media(max-width:767px){.lumo-panel{padding:16px;border-radius:17px}.lumo-stat{padding:16px;border-radius:17px}.lumo-stat>strong{font-size:27px}.lumo-sidebar{min-height:100svh;width:100%}}
