@@ -88,3 +88,21 @@
 .lumo-workspace .panel{border-radius:21px;border-color:#e5ebf2;box-shadow:0 8px 28px #10213d08}
 .lumo-workspace .lumo-stat{min-width:0}
 @media(max-width:767px){.lumo-sidebar{position:fixed;inset:0;width:min(88vw,320px);min-width:0;height:100dvh;z-index:50}.lumo-hero{border-radius:20px}.lumo-progress-panel{padding:16px}}
+
+
+/* OrbitNest-inspired analytics layer for LUMO SCHOOL */
+.lumo-dashboard-hero{position:relative;isolation:isolate;background:radial-gradient(ellipse at 90% 15%,#7048b944 0,transparent 34%),linear-gradient(115deg,#0b1428 0%,#111d38 58%,#20224a 100%);box-shadow:0 20px 48px #11152c22}
+.lumo-dashboard-hero:after{content:"";position:absolute;z-index:-1;width:280px;height:280px;right:8%;top:-190px;border:1px solid #a78bfa35;border-radius:50%;box-shadow:0 0 0 35px #a78bfa08,0 0 0 75px #a78bfa05}
+.lumo-stat{min-width:0;position:relative;overflow:hidden;border:1px solid #e9eaf2;border-radius:20px;background:#fff;padding:19px;box-shadow:0 9px 28px #11152c0a}
+.lumo-stat>div:first-child{font-size:12px;font-weight:750;color:#64748b}
+.lumo-stat>strong{display:block;margin-top:15px;font-size:32px;line-height:1.12;font-weight:900;letter-spacing:-.045em;color:#17243b}
+.lumo-stat>small{display:block;margin-top:8px;font-size:10px;color:#94a3b8}
+.lumo-stat-violet{border-top:3px solid #8056d9}.lumo-stat-green{border-top:3px solid #19a66a}.lumo-stat-red{border-top:3px solid #e45a69}.lumo-stat-orange{border-top:3px solid #e69a38}
+.lumo-stat-icon{display:grid;place-items:center;width:40px;height:40px;border-radius:13px}
+.lumo-stat-icon.violet{background:#f1edff;color:#7955cb}.lumo-stat-icon.mint{background:#e8f8ef;color:#15945b}.lumo-stat-icon.rose{background:#fff0f1;color:#d94b5d}.lumo-stat-icon.gold{background:#fff5e5;color:#c17b1b}
+.lumo-panel{border:1px solid #e8eaf1;border-radius:21px;background:#fff;padding:21px;box-shadow:0 8px 26px #11152c08}
+.lumo-donut{--progress:0%;position:relative;display:grid;width:132px;height:132px;flex:none;place-items:center;border-radius:50%;background:conic-gradient(#7652d3 var(--progress),#edf0f6 0)}
+.lumo-donut:before{content:"";position:absolute;inset:12px;border-radius:50%;background:white}
+.lumo-donut>div{position:relative;display:flex;flex-direction:column;align-items:center}
+.lumo-donut strong{font-size:24px;font-weight:900;color:#17243b}.lumo-donut small{margin-top:2px;font-size:10px;color:#94a3b8}
+@media(max-width:767px){.lumo-panel{padding:16px}.lumo-donut{width:112px;height:112px}.lumo-donut:before{inset:10px}}
