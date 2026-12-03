@@ -27,12 +27,12 @@ Les rôles sont attribués dans `school_memberships`, école par école. Une per
 
 ## État de cette livraison
 
-Cette migration pose le socle des profils, écoles, adhésions, rôles, licences, abonnements, liens parents-élèves et affectations enseignants. Les politiques RLS sont actives sur ces tables. Les modules métier (notes, présence, paiements scolaires, messagerie, etc.), les invitations contrôlées, l'interface d'administration et les tests de sécurité restent à construire.
+Ces migrations posent le socle des profils, écoles, adhésions, rôles, licences, abonnements, liens parents-élèves et affectations enseignants. Les politiques RLS sont actives; les enseignants ne peuvent lire que les élèves des classes qui leur sont affectées. Les modules métier (notes, présence, paiements scolaires, messagerie, etc.), les invitations contrôlées, l'interface d'administration et les tests de sécurité restent à construire.
 
 ## Installation Supabase
 
 1. Dans Supabase, ouvrir **SQL Editor** puis **New query**.
-2. Copier/coller le contenu de `supabase/migrations/001_platform_foundation.sql` et exécuter.
+2. Exécuter dans l'ordre `supabase/migrations/001_platform_foundation.sql`, puis `supabase/migrations/002_teacher_scope.sql`.
 3. Créer ton compte propriétaire dans Authentication.
 4. Dans SQL Editor, exécuter la requête de bootstrap commentée à la fin de la migration en remplaçant l'UUID par celui de ton compte.
 5. Ne jamais mettre la clé `service_role` dans le navigateur ni dans GitHub.
