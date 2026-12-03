@@ -1,41 +1,163 @@
-import { useMemo, useState } from 'react'
-import { LayoutDashboard, Users, School, Languages, Search, Plus, GraduationCap, BookOpen, CalendarCheck, Wallet, Bell, Menu, X, Pencil, Trash2 } from 'lucide-react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { supabase, isSupabaseConfigured } from './lib/supabase'
+import { LayoutDashboard, School, KeyRound, Users, LogOut, Plus, RefreshCw, Search, Copy, CheckCircle2, AlertCircle, Menu, X, GraduationCap, ShieldCheck, Clock3, Globe2 } from 'lucide-react'
 
-const copy = {
- fr:{overview:'Vue d’ensemble',students:'Élèves',schools:'Établissements',welcome:'Bienvenue sur LUMO SCHOOL',subtitle:'Pilotez votre établissement depuis un seul espace.',total:'Total des élèves',schoolsCount:'Établissements',attendance:'Présence aujourd’hui',revenue:'Revenus du mois',recent:'Élèves récemment inscrits',add:'Ajouter un élève',search:'Rechercher un élève…',name:'Nom complet',class:'Classe',school:'Établissement',status:'Statut',actions:'Actions',active:'Actif',inactive:'Inactif',save:'Enregistrer',cancel:'Annuler',empty:'Aucun élève trouvé',language:'Langue'},
- en:{overview:'Overview',students:'Students',schools:'Schools',welcome:'Welcome to LUMO SCHOOL',subtitle:'Manage your school from one simple workspace.',total:'Total students',schoolsCount:'Schools',attendance:'Attendance today',revenue:'Monthly revenue',recent:'Recently enrolled students',add:'Add student',search:'Search students…',name:'Full name',class:'Class',school:'School',status:'Status',actions:'Actions',active:'Active',inactive:'Inactive',save:'Save',cancel:'Cancel',empty:'No students found',language:'Language'},
- ar:{overview:'نظرة عامة',students:'التلاميذ',schools:'المدارس',welcome:'مرحباً بك في LUMO SCHOOL',subtitle:'أدر مدرستك من مساحة عمل واحدة.',total:'إجمالي التلاميذ',schoolsCount:'المدارس',attendance:'الحضور اليوم',revenue:'إيرادات الشهر',recent:'التلاميذ المسجلون حديثاً',add:'إضافة تلميذ',search:'ابحث عن تلميذ…',name:'الاسم الكامل',class:'القسم',school:'المدرسة',status:'الحالة',actions:'الإجراءات',active:'نشط',inactive:'غير نشط',save:'حفظ',cancel:'إلغاء',empty:'لا يوجد تلاميذ',language:'اللغة'}
-}
-const initial = [
- {id:1,name:'Aminata Camara',className:'Terminale S',school:'École Les Lumières',status:'active'},
- {id:2,name:'Ibrahima Diallo',className:'11ème année',school:'Institut Moderne',status:'active'},
- {id:3,name:'Fatoumata Bah',className:'10ème année',school:'École Les Lumières',status:'active'},
- {id:4,name:'Mamadou Sylla',className:'9ème année',school:'Collège Horizon',status:'inactive'}
+const unitTemplates = [
+  { level: 'primary', name: 'École primaire', manager_title: 'Directeur du primaire' },
+  { level: 'college', name: 'Collège', manager_title: 'Directeur général du collège' },
+  { level: 'lycee', name: 'Lycée', manager_title: 'Proviseur du lycée' },
+  { level: 'technical', name: 'Enseignement technique', manager_title: 'Directeur de l’enseignement technique' },
+  { level: 'higher', name: 'Enseignement supérieur', manager_title: 'Recteur de l’enseignement supérieur' },
 ]
-export default function App(){
- const [lang,setLang]=useState('fr'),[page,setPage]=useState('overview'),[students,setStudents]=useState(()=>JSON.parse(localStorage.getItem('lumo_students')||'null')||initial),[query,setQuery]=useState(''),[modal,setModal]=useState(false),[editing,setEditing]=useState(null),[form,setForm]=useState({name:'',className:'',school:'École Les Lumières',status:'active'}),[mobile,setMobile]=useState(false)
- const t=copy[lang], rtl=lang==='ar'
- const save=(list)=>{setStudents(list);localStorage.setItem('lumo_students',JSON.stringify(list))}
- const filtered=useMemo(()=>students.filter(s=>(s.name+' '+s.className+' '+s.school).toLowerCase().includes(query.toLowerCase())),[students,query])
- function openAdd(){setEditing(null);setForm({name:'',className:'',school:'École Les Lumières',status:'active'});setModal(true)}
- function openEdit(s){setEditing(s.id);setForm({name:s.name,className:s.className,school:s.school,status:s.status});setModal(true)}
- function submit(e){e.preventDefault();if(!form.name.trim())return;save(editing?students.map(s=>s.id===editing?{...s,...form}:s):[{id:Date.now(),...form},...students]);setModal(false)}
- function remove(id){if(confirm('Supprimer cet élève ?'))save(students.filter(s=>s.id!==id))}
- const nav=[['overview',LayoutDashboard,t.overview],['students',Users,t.students],['schools',School,t.schools]]
- return <div dir={rtl?'rtl':'ltr'} className="min-h-screen bg-slate-50 text-slate-800 md:flex">
-  <aside className={`${mobile?'fixed inset-0 z-40':'hidden'} md:flex md:w-64 md:flex-col bg-slate-950 text-white p-5`}>
-   <div className="flex items-center justify-between mb-10"><div className="flex items-center gap-3"><div className="rounded-xl bg-cyan-400 p-2 text-slate-950"><GraduationCap size={25}/></div><div><div className="font-black tracking-wide text-xl">LUMO<span className="text-cyan-400">.</span></div><div className="text-xs text-slate-400">SCHOOL MANAGEMENT</div></div></div><button className="md:hidden" onClick={()=>setMobile(false)}><X/></button></div>
-   <div className="text-xs uppercase tracking-widest text-slate-500 mb-3">Workspace</div>
-   <nav className="space-y-2">{nav.map(([id,Icon,label])=><button key={id} onClick={()=>{setPage(id);setMobile(false)}} className={`w-full flex items-center gap-3 rounded-xl px-4 py-3 text-sm font-semibold ${page===id?'bg-cyan-400 text-slate-950':'text-slate-300 hover:bg-slate-800'}`}><Icon size={19}/>{label}</button>)}</nav>
-   <div className="mt-auto rounded-2xl border border-slate-800 p-4"><div className="text-sm font-bold">LUMO SCHOOL</div><p className="mt-1 text-xs text-slate-400">Une plateforme. Plusieurs écoles. Une gestion simplifiée.</p><div className="mt-3 text-xs text-cyan-300">Version prototype 0.1</div></div>
-  </aside>
-  <main className="min-w-0 flex-1">
-   <header className="flex items-center justify-between border-b border-slate-200 bg-white px-5 py-4 md:px-8"><div className="flex items-center gap-3"><button className="md:hidden" onClick={()=>setMobile(true)}><Menu/></button><div><div className="font-bold">LUMO SCHOOL</div><div className="text-xs text-slate-500">Multi-school SaaS platform</div></div></div><div className="flex items-center gap-3"><select aria-label={t.language} className="rounded-lg border border-slate-200 bg-white px-2 py-2 text-sm" value={lang} onChange={e=>setLang(e.target.value)}><option value="fr">FR</option><option value="en">EN</option><option value="ar">AR</option></select><button className="rounded-full bg-slate-100 p-2"><Bell size={18}/></button><div className="hidden h-9 w-9 items-center justify-center rounded-full bg-cyan-100 font-bold text-cyan-800 sm:flex">MK</div></div></header>
-   <div className="p-5 md:p-8"><div className="mb-7"><p className="mb-2 text-sm font-semibold text-cyan-700">DASHBOARD</p><h1 className="text-2xl font-black md:text-3xl">{page==='overview'?t.welcome:page==='students'?t.students:t.schools}</h1><p className="mt-2 text-slate-500">{t.subtitle}</p></div>
-   {page==='overview'?<><div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">{[[Users,t.total,students.length,'+12%'],[School,t.schoolsCount,'3','Multi-écoles'],[CalendarCheck,t.attendance,'94%','Aujourd’hui'],[Wallet,t.revenue,'—','À configurer']].map(([Icon,label,value,meta])=><div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" key={label}><div className="flex items-center justify-between"><span className="text-sm text-slate-500">{label}</span><span className="rounded-xl bg-cyan-50 p-2 text-cyan-700"><Icon size={20}/></span></div><div className="mt-4 text-3xl font-black">{value}</div><div className="mt-1 text-xs text-slate-400">{meta}</div></div>)}</div><div className="mt-7 rounded-2xl border border-slate-200 bg-white p-5"><div className="mb-4 flex items-center gap-2 font-bold"><BookOpen size={19}/> {t.recent}</div><StudentTable rows={students.slice(0,4)} t={t} onEdit={openEdit} onRemove={remove}/></div></>:page==='students'?<section className="rounded-2xl border border-slate-200 bg-white p-5"><div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"><div className="relative flex-1 sm:max-w-sm"><Search className="absolute left-3 top-3 text-slate-400" size={17}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder={t.search} className="w-full rounded-xl border border-slate-200 py-2.5 pl-10 pr-3 outline-none focus:border-cyan-500"/></div><button onClick={openAdd} className="flex items-center justify-center gap-2 rounded-xl bg-slate-950 px-4 py-2.5 font-semibold text-white"><Plus size={18}/>{t.add}</button></div>{filtered.length?<StudentTable rows={filtered} t={t} onEdit={openEdit} onRemove={remove}/>:<p className="py-12 text-center text-slate-400">{t.empty}</p>}</section>:<div className="grid gap-4 md:grid-cols-3">{['École Les Lumières','Institut Moderne','Collège Horizon'].map((s,i)=><div key={s} className="rounded-2xl border border-slate-200 bg-white p-5"><div className="mb-4 inline-flex rounded-xl bg-cyan-50 p-3 text-cyan-700"><School/></div><h3 className="font-bold">{s}</h3><p className="mt-1 text-sm text-slate-500">{students.filter(x=>x.school===s).length} élèves</p><span className="mt-4 inline-block rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700">Espace école {i+1}</span></div>)}</div>}
-   <p className="mt-8 text-center text-xs text-slate-400">© 2026 LUMO SCHOOL · Prototype frontend — données de démonstration</p></div>
-  </main>
-  {modal&&<div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4"><form onSubmit={submit} className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl"><h2 className="mb-5 text-xl font-black">{editing?'Modifier':'Ajouter'} un élève</h2><label className="mb-1 block text-sm font-semibold">{t.name}</label><input required value={form.name} onChange={e=>setForm({...form,name:e.target.value})} className="mb-4 w-full rounded-xl border p-3"/><label className="mb-1 block text-sm font-semibold">{t.class}</label><input value={form.className} onChange={e=>setForm({...form,className:e.target.value})} className="mb-4 w-full rounded-xl border p-3"/><label className="mb-1 block text-sm font-semibold">{t.school}</label><select value={form.school} onChange={e=>setForm({...form,school:e.target.value})} className="mb-6 w-full rounded-xl border p-3"><option>École Les Lumières</option><option>Institut Moderne</option><option>Collège Horizon</option></select><div className="flex justify-end gap-2"><button type="button" onClick={()=>setModal(false)} className="rounded-xl border px-4 py-2">{t.cancel}</button><button className="rounded-xl bg-slate-950 px-4 py-2 font-semibold text-white">{t.save}</button></div></form></div>}
- </div>
+const money = n => new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }).format(n)
+const date = v => v ? new Intl.DateTimeFormat('fr-FR', { dateStyle: 'medium' }).format(new Date(v)) : '—'
+
+export default function App() {
+  const [session, setSession] = useState(null)
+  const [booting, setBooting] = useState(true)
+  const [page, setPage] = useState('overview')
+  const [lang, setLang] = useState('fr')
+  const [mobileNav, setMobileNav] = useState(false)
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
+  const [schools, setSchools] = useState([])
+  const [licenses, setLicenses] = useState([])
+  const [units, setUnits] = useState([])
+  const [search, setSearch] = useState('')
+  const [showSchoolForm, setShowSchoolForm] = useState(false)
+  const [schoolForm, setSchoolForm] = useState({ name: '', slug: '', email: '', phone: '', address: '', levels: ['primary','college','lycee'] })
+  const [licenseDuration, setLicenseDuration] = useState('3')
+  const [newCode, setNewCode] = useState('')
+  const [signIn, setSignIn] = useState({ email: '', password: '' })
+
+  const isFounder = session?.user?.app_metadata?.platform_role === 'super_admin'
+  const userEmail = session?.user?.email || ''
+
+  const loadData = useCallback(async () => {
+    if (!isFounder) return
+    setLoading(true); setError('')
+    try {
+      const [s, l, u] = await Promise.all([
+        supabase.from('schools').select('id,name,slug,email,phone,address,status,license_expires_at,created_at').order('created_at', { ascending: false }),
+        supabase.from('license_codes').select('id,duration_months,status,school_id,created_at,assigned_at,redeemed_at,expires_at').order('created_at', { ascending: false }).limit(100),
+        supabase.from('school_units').select('id,school_id,level,name,manager_title,is_active,created_at').order('created_at', { ascending: false }),
+      ])
+      if (s.error) throw s.error
+      if (l.error) throw l.error
+      if (u.error) throw u.error
+      setSchools(s.data || []); setLicenses(l.data || []); setUnits(u.data || [])
+    } catch (e) { setError(e.message || 'Impossible de charger les données.') }
+    finally { setLoading(false) }
+  }, [isFounder])
+
+  useEffect(() => {
+    if (!isSupabaseConfigured) { setBooting(false); return }
+    supabase.auth.getSession().then(({ data, error: e }) => {
+      if (e) setError(e.message)
+      setSession(data.session); setBooting(false)
+    })
+    const { data: listener } = supabase.auth.onAuthStateChange((_event, next) => setSession(next))
+    return () => listener.subscription.unsubscribe()
+  }, [])
+
+  useEffect(() => { if (isFounder) loadData() }, [isFounder, loadData])
+
+  const filteredSchools = useMemo(() => schools.filter(s => (s.name + ' ' + s.slug + ' ' + (s.email || '')).toLowerCase().includes(search.toLowerCase())), [schools, search])
+  const activeLicenses = licenses.filter(x => x.status === 'available' || x.status === 'assigned').length
+  const schoolName = id => schools.find(s => s.id === id)?.name || 'Non attribuée'
+
+  async function handleSignIn(e) {
+    e.preventDefault(); setError(''); setLoading(true)
+    const { error: e2 } = await supabase.auth.signInWithPassword(signIn)
+    if (e2) setError(e2.message)
+    setLoading(false)
+  }
+  async function handleSignOut() { await supabase.auth.signOut(); setSchools([]); setLicenses([]); setUnits([]) }
+
+  async function createSchool(e) {
+    e.preventDefault(); setError(''); setNotice(''); setLoading(true)
+    try {
+      const slug = schoolForm.slug.trim() || schoolForm.name.toLowerCase().normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
+      const { data, error: insertError } = await supabase.from('schools').insert({
+        name: schoolForm.name.trim(), slug, email: schoolForm.email.trim() || null,
+        phone: schoolForm.phone.trim() || null, address: schoolForm.address.trim() || null,
+        status: 'pending'
+      }).select('id').single()
+      if (insertError) throw insertError
+      const selected = unitTemplates.filter(u => schoolForm.levels.includes(u.level)).map(u => ({ ...u, school_id: data.id }))
+      if (selected.length) {
+        const { error: unitError } = await supabase.from('school_units').insert(selected)
+        if (unitError) throw unitError
+      }
+      setNotice('Établissement créé. Les unités choisies sont prêtes à recevoir leurs responsables.')
+      setShowSchoolForm(false)
+      setSchoolForm({ name: '', slug: '', email: '', phone: '', address: '', levels: ['primary','college','lycee'] })
+      await loadData()
+    } catch (e2) { setError(e2.message || 'Création impossible.') }
+    finally { setLoading(false) }
+  }
+
+  async function generateLicense() {
+    setError(''); setNotice(''); setNewCode(''); setLoading(true)
+    try {
+      const { data, error: rpcError } = await supabase.rpc('issue_license_code', { p_duration_months: Number(licenseDuration) })
+      if (rpcError) throw rpcError
+      setNewCode(data)
+      setNotice('Code généré. Copie-le maintenant : il ne sera plus affiché après fermeture de cet écran.')
+      await loadData()
+    } catch (e) { setError(e.message || 'Génération du code impossible.') }
+    finally { setLoading(false) }
+  }
+
+  async function copyCode() {
+    try { await navigator.clipboard.writeText(newCode); setNotice('Code copié dans le presse-papiers.') }
+    catch { setNotice('Sélectionne et copie le code manuellement.') }
+  }
+
+  if (booting) return <Centered><LoaderText>Chargement sécurisé de LUMO SCHOOL…</LoaderText></Centered>
+  if (!isSupabaseConfigured) return <Centered><Panel><Logo/><h1 className="mt-5 text-2xl font-black">Connexion Supabase manquante</h1><p className="mt-2 text-sm text-slate-500">Les variables de connexion ne sont pas présentes dans cet environnement Vercel. Vérifie les variables de prévisualisation de la branche feat/platform-foundation puis relance le déploiement.</p></Panel></Centered>
+  if (!session) return <Centered><Panel><Logo/><p className="mt-8 text-xs font-bold uppercase tracking-[.2em] text-cyan-700">Espace sécurisé</p><h1 className="mt-2 text-3xl font-black">Connexion Fondateur</h1><p className="mt-2 text-sm text-slate-500">Connecte-toi avec le compte LUMO SCHOOL autorisé.</p><form onSubmit={handleSignIn} className="mt-7 space-y-4"><Field label="Adresse e-mail"><input required type="email" autoComplete="username" value={signIn.email} onChange={e=>setSignIn({...signIn,email:e.target.value})} className="field" placeholder="nom@exemple.com"/></Field><Field label="Mot de passe"><input required type="password" autoComplete="current-password" value={signIn.password} onChange={e=>setSignIn({...signIn,password:e.target.value})} className="field" placeholder="••••••••"/></Field><button disabled={loading} className="primary w-full">{loading?'Connexion…':'Se connecter'} </button></form><Alerts error={error}/></Panel></Centered>
+  if (!isFounder) return <Centered><Panel><div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-amber-50 text-amber-600"><ShieldCheck size={28}/></div><h1 className="mt-5 text-2xl font-black">Accès Fondateur non activé</h1><p className="mt-2 text-sm text-slate-500">Le compte <strong>{userEmail}</strong> est connecté, mais son rôle sécurisé <code>app_metadata.platform_role = super_admin</code> n'est pas encore attribué.</p><div className="mt-5 rounded-xl bg-slate-50 p-4 text-sm text-slate-600">Dans Supabase : Authentication → Users → sélectionne ton compte → Edit user → Raw App Metadata. Ajoute <code>{"{ \"platform_role\": \"super_admin\" }"}</code>, enregistre, puis déconnecte-toi et reconnecte-toi ici. Ne place jamais ce rôle dans User Metadata.</div><button onClick={handleSignOut} className="secondary mt-5 w-full"><LogOut size={16}/> Se déconnecter</button><Alerts error={error}/></Panel></Centered>
+
+  const nav = [
+    { id: 'overview', label: 'Vue générale', icon: LayoutDashboard },
+    { id: 'schools', label: 'Établissements', icon: School },
+    { id: 'licenses', label: 'Licences', icon: KeyRound },
+    { id: 'units', label: 'Unités & hiérarchie', icon: GraduationCap },
+  ]
+  const pageTitle = nav.find(n=>n.id===page)?.label || 'Vue générale'
+  return <div className="min-h-screen bg-[#f5f7fb] text-slate-900 md:flex" dir={lang==='ar'?'rtl':'ltr'}>
+    <aside className={`${mobileNav?'fixed inset-0 z-40':'hidden'} md:relative md:flex md:w-72 md:flex-col bg-[#101c35] p-5 text-white`}>
+      <div className="flex items-center justify-between"><Logo light/><button className="md:hidden" onClick={()=>setMobileNav(false)}><X/></button></div>
+      <div className="mt-10 text-[10px] font-bold uppercase tracking-[.22em] text-slate-500">Administration plateforme</div>
+      <nav className="mt-3 space-y-1">{nav.map(({id,label,icon:Icon})=><button key={id} onClick={()=>{setPage(id);setMobileNav(false)}} className={`nav-item ${page===id?'nav-active':''}`}><Icon size={18}/>{label}</button>)}</nav>
+      <div className="mt-auto rounded-2xl border border-white/10 bg-white/5 p-4"><div className="flex items-center gap-2 text-sm font-bold"><ShieldCheck size={17} className="text-cyan-300"/> Fondateur</div><p className="mt-2 break-all text-xs text-slate-400">{userEmail}</p><p className="mt-3 text-[10px] text-slate-500">Autorité globale · Tous établissements</p></div>
+    </aside>
+    <main className="min-w-0 flex-1">
+      <header className="sticky top-0 z-20 flex items-center justify-between border-b border-slate-200 bg-white/90 px-4 py-4 backdrop-blur md:px-8"><div className="flex items-center gap-3"><button className="md:hidden" onClick={()=>setMobileNav(true)}><Menu/></button><div><div className="text-xs text-slate-400">LUMO SCHOOL / Fondateur</div><h1 className="text-lg font-extrabold">{pageTitle}</h1></div></div><div className="flex items-center gap-2"><select aria-label="Langue" value={lang} onChange={e=>setLang(e.target.value)} className="rounded-xl border border-slate-200 bg-white px-2 py-2 text-xs"><option value="fr">FR</option><option value="en">EN</option><option value="ar">AR</option></select><button onClick={loadData} className="icon-btn" title="Actualiser"><RefreshCw size={17}/></button><button onClick={handleSignOut} className="icon-btn" title="Déconnexion"><LogOut size={17}/></button></div></header>
+      <div className="mx-auto max-w-7xl p-4 md:p-8">
+        <div className="mb-7 flex flex-col justify-between gap-3 sm:flex-row sm:items-end"><div><p className="text-xs font-bold uppercase tracking-[.18em] text-cyan-700">Centre de contrôle global</p><h2 className="mt-2 text-2xl font-black md:text-3xl">{page==='overview'?'Bienvenue, Fondateur':pageTitle}</h2><p className="mt-2 text-sm text-slate-500">Supervision sécurisée de l’écosystème scolaire.</p></div><div className="flex items-center gap-2 rounded-xl bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-700"><span className="h-2 w-2 rounded-full bg-emerald-500"/> Base Supabase connectée</div></div>
+        <Alerts error={error} notice={notice}/>
+        {loading && <div className="mb-4 flex items-center gap-2 text-xs text-slate-500"><RefreshCw size={14} className="animate-spin"/> Synchronisation…</div>}
+        {page==='overview' && <><div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4"><Metric icon={School} label="Établissements" value={schools.length} detail="Enregistrés sur la plateforme"/><Metric icon={KeyRound} label="Codes disponibles" value={licenses.filter(x=>x.status==='available').length} detail="Prêts à être vendus"/><Metric icon={ShieldCheck} label="Licences actives" value={activeLicenses} detail="Disponibles ou attribuées"/><Metric icon={GraduationCap} label="Unités scolaires" value={units.length} detail="Primaire, collège, lycée…"/></div><div className="mt-7 grid gap-5 xl:grid-cols-[1.4fr_1fr]"><section className="panel"><div className="mb-4 flex items-center justify-between"><h3 className="font-extrabold">Derniers établissements</h3><button className="text-xs font-bold text-cyan-700" onClick={()=>setPage('schools')}>Tout voir</button></div><SchoolTable rows={schools.slice(0,5)}/></section><section className="panel"><h3 className="font-extrabold">Actions rapides</h3><button className="action-card mt-4" onClick={()=>{setPage('schools');setShowSchoolForm(true)}}><Plus size={19}/><span><strong>Créer un établissement</strong><small>Ajouter une école et ses unités</small></span></button><button className="action-card mt-2" onClick={()=>setPage('licenses')}><KeyRound size={19}/><span><strong>Générer une licence</strong><small>Code de 3, 6 ou 9 mois</small></span></button></section></div></>}
+        {page==='schools' && <section className="panel"><div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"><div><h3 className="font-extrabold">Tous les établissements</h3><p className="mt-1 text-xs text-slate-500">{schools.length} établissement(s) enregistré(s)</p></div><button onClick={()=>setShowSchoolForm(true)} className="primary"><Plus size={17}/> Nouvel établissement</button></div><div className="relative mb-4 max-w-sm"><Search size={16} className="absolute left-3 top-3 text-slate-400"/><input className="field pl-9" placeholder="Rechercher un établissement…" value={search} onChange={e=>setSearch(e.target.value)}/></div><SchoolTable rows={filteredSchools}/></section>}
+        {page==='licenses' && <div className="grid gap-5 xl:grid-cols-[.8fr_1.2fr]"><section className="panel"><h3 className="font-extrabold">Générer un code de licence</h3><p className="mt-2 text-sm text-slate-500">Le code en clair n’est affiché qu’une seule fois. Conserve-le avant de quitter cet écran.</p><label className="mt-5 block text-xs font-bold text-slate-600">Durée de validité</label><select value={licenseDuration} onChange={e=>setLicenseDuration(e.target.value)} className="field mt-2"><option value="3">3 mois — {money(300)}</option><option value="6">6 mois — {money(600)}</option><option value="9">9 mois — {money(900)}</option></select><button disabled={loading} onClick={generateLicense} className="primary mt-4 w-full"><KeyRound size={17}/> Générer le code</button>{newCode&&<div className="mt-5 rounded-xl border border-emerald-200 bg-emerald-50 p-4"><p className="text-xs font-bold text-emerald-800">NOUVEAU CODE — À COPIER MAINTENANT</p><div className="mt-2 flex items-center gap-2"><code className="min-w-0 flex-1 break-all text-lg font-black tracking-wider text-emerald-950">{newCode}</code><button onClick={copyCode} className="rounded-lg bg-white p-2 text-emerald-800"><Copy size={17}/></button></div></div>}<div className="mt-5 rounded-xl bg-slate-50 p-3 text-xs text-slate-500">Les paiements Stripe et Chariow ne sont pas activés. Tu gères la vente des codes manuellement.</div></section><section className="panel"><h3 className="mb-4 font-extrabold">Historique des licences</h3><LicenseTable rows={licenses} schoolName={schoolName}/></section></div>}
+        {page==='units' && <section className="panel"><h3 className="font-extrabold">Hiérarchie des établissements</h3><p className="mt-1 text-sm text-slate-500">Chaque responsable est limité à son unité. Les nominations nominatives seront activées avec le module d’invitation des comptes.</p><div className="mt-5 space-y-3">{schools.map(s=><div key={s.id} className="rounded-xl border border-slate-200 p-4"><div className="font-bold">{s.name}</div><div className="mt-3 grid gap-2 sm:grid-cols-2 xl:grid-cols-3">{units.filter(u=>u.school_id===s.id).map(u=><div key={u.id} className="rounded-lg bg-slate-50 p-3"><div className="text-xs font-bold text-cyan-800">{u.manager_title}</div><div className="mt-1 text-sm font-semibold">{u.name}</div><div className="mt-1 text-[11px] text-slate-500">{u.is_active?'Unité active':'Unité inactive'} · Responsable non nommé</div></div>)}</div></div>)}{schools.length===0&&<Empty>Les unités apparaîtront après la création du premier établissement.</Empty>}</div></section>}
+        <footer className="mt-8 flex flex-col items-center justify-between gap-2 border-t border-slate-200 pt-5 text-[11px] text-slate-400 sm:flex-row"><span>© 2026 LUMO SCHOOL · Console Fondateur</span><span className="flex items-center gap-1"><Globe2 size={13}/> Données synchronisées avec Supabase</span></footer>
+      </div>
+    </main>
+    {showSchoolForm&&<div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4"><form onSubmit={createSchool} className="max-h-[92vh] w-full max-w-xl overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl"><div className="flex items-center justify-between"><h3 className="text-xl font-black">Nouvel établissement</h3><button type="button" onClick={()=>setShowSchoolForm(false)} className="icon-btn"><X size={18}/></button></div><div className="mt-5 grid gap-4 sm:grid-cols-2"><Field label="Nom de l’établissement"><input required className="field" value={schoolForm.name} onChange={e=>setSchoolForm({...schoolForm,name:e.target.value})}/></Field><Field label="Identifiant (slug)"><input className="field" placeholder="genere-automatiquement" value={schoolForm.slug} onChange={e=>setSchoolForm({...schoolForm,slug:e.target.value})}/></Field><Field label="E-mail"><input type="email" className="field" value={schoolForm.email} onChange={e=>setSchoolForm({...schoolForm,email:e.target.value})}/></Field><Field label="Téléphone"><input className="field" value={schoolForm.phone} onChange={e=>setSchoolForm({...schoolForm,phone:e.target.value})}/></Field><div className="sm:col-span-2"><Field label="Adresse"><input className="field" value={schoolForm.address} onChange={e=>setSchoolForm({...schoolForm,address:e.target.value})}/></Field></div></div><div className="mt-5"><div className="mb-2 text-xs font-bold text-slate-600">Unités à créer</div><div className="grid gap-2 sm:grid-cols-2">{unitTemplates.map(u=><label key={u.level} className="flex items-center gap-2 rounded-lg bg-slate-50 p-3 text-sm"><input type="checkbox" checked={schoolForm.levels.includes(u.level)} onChange={e=>setSchoolForm({...schoolForm,levels:e.target.checked?[...schoolForm.levels,u.level]:schoolForm.levels.filter(x=>x!==u.level)})}/>{u.name}</label>)}</div></div><div className="mt-6 flex justify-end gap-2"><button type="button" className="secondary" onClick={()=>setShowSchoolForm(false)}>Annuler</button><button disabled={loading} className="primary">Créer l’établissement</button></div></form></div>}
+  </div>
 }
-function StudentTable({rows,t,onEdit,onRemove}){return <div className="overflow-x-auto"><table className="w-full min-w-[650px] text-left text-sm"><thead className="bg-slate-50 text-xs uppercase text-slate-500"><tr>{[t.name,t.class,t.school,t.status,t.actions].map(x=><th key={x} className="px-4 py-3">{x}</th>)}</tr></thead><tbody>{rows.map(s=><tr key={s.id} className="border-t border-slate-100"><td className="px-4 py-4 font-semibold">{s.name}</td><td className="px-4 py-4">{s.className}</td><td className="px-4 py-4">{s.school}</td><td className="px-4 py-4"><span className={`rounded-full px-3 py-1 text-xs font-semibold ${s.status==='active'?'bg-emerald-50 text-emerald-700':'bg-slate-100 text-slate-500'}`}>{s.status==='active'?t.active:t.inactive}</span></td><td className="px-4 py-4"><div className="flex gap-2"><button title="Modifier" onClick={()=>onEdit(s)} className="rounded-lg bg-slate-100 p-2"><Pencil size={15}/></button><button title="Supprimer" onClick={()=>onRemove(s.id)} className="rounded-lg bg-rose-50 p-2 text-rose-600"><Trash2 size={15}/></button></div></td></tr>)}</tbody></table></div>}
+
+function Logo({light=false}) { return <div className="flex items-center gap-3"><div className="flex h-11 w-11 items-center justify-center rounded-xl bg-cyan-400 text-slate-950"><GraduationCap size={25}/></div><div><div className={`text-xl font-black tracking-tight ${light?'text-white':'text-slate-950'}`}>LUMO<span className="text-cyan-500">.</span></div><div className={`text-[9px] font-bold tracking-[.2em] ${light?'text-slate-400':'text-slate-400'}`}>SCHOOL MANAGEMENT</div></div></div> }
+function Centered({children}) { return <div className="flex min-h-screen items-center justify-center bg-[#f5f7fb] p-4">{children}</div> }
+function Panel({children}) { return <div className="w-full max-w-md rounded-3xl border border-slate-200 bg-white p-7 shadow-xl">{children}</div> }
+function LoaderText({children}) { return <div className="text-sm font-semibold text-slate-500">{children}</div> }
+function Field({label,children}) { return <label className="block"><span className="mb-1.5 block text-xs font-bold text-slate-600">{label}</span>{children}</label> }
+function Alerts({error,notice}) { return <>{error&&<div className="mt-4 flex gap-2 rounded-xl bg-rose-50 p-3 text-sm text-rose-700"><AlertCircle size={17} className="shrink-0"/><span>{error}</span></div>}{notice&&<div className="mt-4 flex gap-2 rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800"><CheckCircle2 size={17} className="shrink-0"/><span>{notice}</span></div>}</> }
+function Metric({icon:Icon,label,value,detail}) { return <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"><div className="flex items-center justify-between text-sm text-slate-500"><span>{label}</span><span className="rounded-xl bg-cyan-50 p-2 text-cyan-700"><Icon size={19}/></span></div><div className="mt-4 text-3xl font-black">{value}</div><div className="mt-1 text-xs text-slate-400">{detail}</div></div> }
+function Empty({children}) { return <div className="py-10 text-center text-sm text-slate-400">{children}</div> }
+function SchoolTable({rows}) { return rows.length?<div className="overflow-x-auto"><table className="w-full min-w-[620px] text-left text-sm"><thead><tr className="border-b text-[11px] uppercase tracking-wide text-slate-400"><th className="px-3 py-3">Établissement</th><th className="px-3 py-3">Contact</th><th className="px-3 py-3">Statut</th><th className="px-3 py-3">Créé le</th></tr></thead><tbody>{rows.map(s=><tr key={s.id} className="border-b border-slate-100 last:border-0"><td className="px-3 py-4"><div className="font-bold">{s.name}</div><div className="text-xs text-slate-400">{s.slug}</div></td><td className="px-3 py-4 text-xs text-slate-500">{s.email||s.phone||'—'}</td><td className="px-3 py-4"><span className="rounded-full bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-700">{s.status}</span></td><td className="px-3 py-4 text-xs text-slate-500">{date(s.created_at)}</td></tr>)}</tbody></table></div>:<Empty>Aucun établissement enregistré.</Empty> }
+function LicenseTable({rows,schoolName}) { return rows.length?<div className="overflow-x-auto"><table className="w-full min-w-[560px] text-left text-sm"><thead><tr className="border-b text-[11px] uppercase tracking-wide text-slate-400"><th className="px-3 py-3">Durée</th><th className="px-3 py-3">Établissement</th><th className="px-3 py-3">Statut</th><th className="px-3 py-3">Créé le</th><th className="px-3 py-3">Expiration</th></tr></thead><tbody>{rows.map(x=><tr key={x.id} className="border-b border-slate-100 last:border-0"><td className="px-3 py-4 font-bold">{x.duration_months} mois</td><td className="px-3 py-4 text-xs">{schoolName(x.school_id)}</td><td className="px-3 py-4 text-xs">{x.status}</td><td className="px-3 py-4 text-xs text-slate-500">{date(x.created_at)}</td><td className="px-3 py-4 text-xs text-slate-500">{date(x.expires_at)}</td></tr>)}</tbody></table></div>:<Empty>Aucune licence générée pour le moment.</Empty> }
