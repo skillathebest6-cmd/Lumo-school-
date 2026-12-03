@@ -55,6 +55,27 @@ function PublicReceiptVerification({paymentId}) {
   </div>
 }
 
+function PublicAcademicDocumentVerification({token}){
+  const [state,setState]=useState({loading:true,data:null,error:''})
+  useEffect(()=>{
+    let active=true
+    ;(async()=>{
+      if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(token)){
+        if(active)setState({loading:false,data:null,error:'La référence de vérification est invalide.'})
+        return
+      }
+      const {data,error}=await supabase.rpc('verify_school_academic_document',{p_token:token})
+      if(!active)return
+      const record=Array.isArray(data)?data[0]:data
+      if(error||!record?.valid)setState({loading:false,data:null,error:'Aucun document authentique ne correspond à cette référence.'})
+      else setState({loading:false,data:record,error:''})
+    })()
+    return()=>{active=false}
+  },[token])
+  const record=state.data
+  return <div className="min-h-screen bg-slate-50 px-4 py-10 text-slate-900"><div className="mx-auto max-w-xl"><div className="mb-6 text-center"><div className="mx-auto mb-3 grid h-14 w-14 place-items-center rounded-2xl bg-cyan-100 text-cyan-800"><ShieldCheck size={28}/></div><div className="text-xl font-black">LUMO SCHOOL</div><p className="mt-1 text-sm text-slate-500">Vérification d’un document scolaire</p></div><div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">{state.loading?<p className="py-8 text-center text-sm text-slate-500">Vérification en cours…</p>:record?<><div className="mb-5 flex items-center gap-3 rounded-2xl bg-emerald-50 p-4 text-emerald-800"><CheckCircle2 size={25}/><div><b>Document authentique</b><div className="text-xs">Document publié et enregistré dans LUMO SCHOOL.</div></div></div><h1 className="text-xl font-black">{record.school_name}</h1><p className="mt-1 text-sm text-slate-600">{record.student_name}</p><div className="mt-5 space-y-3 rounded-2xl bg-slate-50 p-4 text-sm"><div className="flex justify-between gap-3"><span>Type</span><b>{record.document_type==='report_card'?'Bulletin scolaire':'Certificat de réussite'}</b></div><div className="flex justify-between gap-3"><span>Référence</span><b>{record.serial_number}</b></div><div className="flex justify-between gap-3"><span>Moyenne</span><b>{record.average}/20</b></div><div className="flex justify-between gap-3"><span>Période</span><b>{record.period_name||'—'}</b></div><div className="flex justify-between gap-3"><span>Date d’émission</span><b>{record.issued_at?new Date(record.issued_at).toLocaleDateString('fr-FR'):'—'}</b></div></div></>:<div className="py-7 text-center"><AlertCircle size={28} className="mx-auto mb-3 text-rose-600"/><b>Document non vérifié</b><p className="mt-2 text-sm text-slate-600">{state.error}</p></div>}</div><p className="mt-5 text-center text-xs text-slate-400">Service de vérification · MATENGBEH INNOVATION</p></div></div>
+}
+
 export default function App() {
   const [session, setSession] = useState(null)
   const [demoWorkspace,setDemoWorkspace] = useState(null)
@@ -399,6 +420,8 @@ export default function App() {
 
   const verificationMatch=typeof window!=='undefined'?window.location.pathname.match(/^\/verify-receipt\/([^/]+)\/?$/):null
   if (verificationMatch) return <PublicReceiptVerification paymentId={verificationMatch[1]}/>
+  const academicVerificationMatch=typeof window!=='undefined'?window.location.pathname.match(/^\/verify-academic\/([^/]+)\/?$/):null
+  if (academicVerificationMatch) return <PublicAcademicDocumentVerification token={academicVerificationMatch[1]}/>
   if (typeof window!=='undefined' && /^\/about\/?$/.test(window.location.pathname)) return <PublicAboutPage/>
 
   if (booting) return <Centered><LoaderText>Chargement sécurisé de LUMO SCHOOL…</LoaderText></Centered>
