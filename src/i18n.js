@@ -1804,10 +1804,94 @@ const lumoExtendedCoverage = {
 }
 
 export const lumoLanguages = [{code:'fr',label:'Français'},{code:'en',label:'English'},{code:'ar',label:'العربية'},{code:'es',label:'Español'},{code:'pt',label:'Português'}]
+
+const lumoRoleVocabulary = {
+  en: {
+    "Fondateur": "Founder",
+    "Fondateur & CEO": "Founder & CEO",
+    "Directeur du primaire": "Primary School Principal",
+    "Directeur général du collège": "Middle School Principal",
+    "Proviseur du lycée": "High School Principal",
+    "Directeur de l’enseignement technique": "Technical Education Director",
+    "Directeur d’unité": "Unit Director",
+    "Directeur adjoint": "Deputy Director",
+    "Secrétaire général": "General Secretary",
+    "Comptable": "Accountant",
+    "Enseignant": "Teacher",
+    "Enseignante": "Teacher",
+    "Parent / tuteur": "Parent / Guardian",
+    "Administration scolaire": "School Administration",
+    "Administration plateforme": "Platform Administration",
+    "Parents et élèves": "Parents and Students",
+    "Assistante IA · LUMO SCHOOL": "AI Assistant · LUMO SCHOOL",
+    "Autorité du Fondateur": "Founder Authority"
+  },
+  es: {
+    "Fondateur": "Fundador",
+    "Fondateur & CEO": "Fundador y CEO",
+    "Directeur du primaire": "Director de primaria",
+    "Directeur général du collège": "Director de secundaria básica",
+    "Proviseur du lycée": "Director de secundaria",
+    "Directeur de l’enseignement technique": "Director de educación técnica",
+    "Directeur d’unité": "Director de unidad",
+    "Directeur adjoint": "Subdirector",
+    "Secrétaire général": "Secretario general",
+    "Comptable": "Contable",
+    "Enseignant": "Docente",
+    "Enseignante": "Docente",
+    "Parent / tuteur": "Padre, madre o tutor",
+    "Administration scolaire": "Administración escolar",
+    "Administration plateforme": "Administración de la plataforma",
+    "Parents et élèves": "Padres y estudiantes",
+    "Assistante IA · LUMO SCHOOL": "Asistente de IA · LUMO SCHOOL",
+    "Autorité du Fondateur": "Autoridad del fundador"
+  },
+  pt: {
+    "Fondateur": "Fundador",
+    "Fondateur & CEO": "Fundador e CEO",
+    "Directeur du primaire": "Diretor do ensino primário",
+    "Directeur général du collège": "Diretor do ensino básico",
+    "Proviseur du lycée": "Diretor do ensino secundário",
+    "Directeur de l’enseignement technique": "Diretor do ensino técnico",
+    "Directeur d’unité": "Diretor de unidade",
+    "Directeur adjoint": "Diretor adjunto",
+    "Secrétaire général": "Secretário-geral",
+    "Comptable": "Contabilista",
+    "Enseignant": "Professor",
+    "Enseignante": "Professora",
+    "Parent / tuteur": "Pai, mãe ou responsável",
+    "Administration scolaire": "Administração escolar",
+    "Administration plateforme": "Administração da plataforma",
+    "Parents et élèves": "Pais e alunos",
+    "Assistante IA · LUMO SCHOOL": "Assistente de IA · LUMO SCHOOL",
+    "Autorité du Fondateur": "Autoridade do fundador"
+  },
+  ar: {
+    "Fondateur": "المؤسس",
+    "Fondateur & CEO": "المؤسس والرئيس التنفيذي",
+    "Directeur du primaire": "مدير المرحلة الابتدائية",
+    "Directeur général du collège": "مدير المرحلة الإعدادية",
+    "Proviseur du lycée": "مدير المرحلة الثانوية",
+    "Directeur de l’enseignement technique": "مدير التعليم التقني",
+    "Directeur d’unité": "مدير الوحدة",
+    "Directeur adjoint": "نائب المدير",
+    "Secrétaire général": "الأمين العام",
+    "Comptable": "محاسب",
+    "Enseignant": "معلم",
+    "Enseignante": "معلمة",
+    "Parent / tuteur": "ولي الأمر",
+    "Administration scolaire": "الإدارة المدرسية",
+    "Administration plateforme": "إدارة المنصة",
+    "Parents et élèves": "أولياء الأمور والطلاب",
+    "Assistante IA · LUMO SCHOOL": "المساعدة الذكية · LUMO SCHOOL",
+    "Autorité du Fondateur": "صلاحيات المؤسس"
+  }
+};
+
 export function translateLumoText(value, language) {
   if (!value || language === 'fr' || !lumoMessages[language]) return value
   const source = String(value)
-  const dictionary = { ...lumoMessages[language], ...(lumoExtendedMessages[language] || {}), ...(lumoAuditMessages[language] || {}), ...(lumoFinalAuditMessages[language] || {}), ...(lumoLastMissingMessages[language] || {}), ...(lumoWelcomeMessages[language] || {}), ...(lumoExtendedCoverage[language] || {}) }
+  const dictionary = { ...lumoMessages[language], ...(lumoExtendedMessages[language] || {}), ...(lumoAuditMessages[language] || {}), ...(lumoFinalAuditMessages[language] || {}), ...(lumoLastMissingMessages[language] || {}), ...(lumoWelcomeMessages[language] || {}), ...(lumoExtendedCoverage[language] || {}), ...(lumoRoleVocabulary[language] || {}) }
   if (dictionary[source]) return dictionary[source]
   const trimmed = source.trim()
   if (dictionary[trimmed]) return source.replace(trimmed, dictionary[trimmed])
