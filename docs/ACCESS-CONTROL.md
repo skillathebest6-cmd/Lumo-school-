@@ -18,7 +18,7 @@ Chaque unité peut aussi avoir un Directeur adjoint et un Secrétaire général.
 | Fonction | Périmètre | Pouvoirs principaux | Limites |
 |---|---|---|---|
 | Fondateur | Toute la plateforme et tous les établissements | Contrôle global, licences, abonnements, paramètres, nomination/révocation des responsables | Compte privilégié non auto-attribuable |
-| Directeur d'établissement | Établissement entier | Configure les unités et gère les adhésions de son établissement | Aucun contrôle des autres établissements ni des licences globales |
+| Administrateur d'établissement | Établissement entier | Gestion de la configuration locale et des adhésions de son établissement | Aucun contrôle des autres établissements ni des licences globales ; ne remplace pas les responsables pédagogiques des unités |
 | Directeur primaire | Unité primaire | Élèves, classes, personnel, calendrier, résultats et rapports du primaire | Aucun accès de gestion aux unités collège/lycée |
 | DG collège | Unité collège | Gestion pédagogique et administrative du collège | Aucun accès de gestion aux autres unités |
 | Proviseur | Unité lycée | Gestion pédagogique et administrative du lycée | Aucun accès de gestion aux autres unités |
@@ -31,7 +31,7 @@ Chaque unité peut aussi avoir un Directeur adjoint et un Secrétaire général.
 
 ## Modèle technique
 
-- `school_memberships` conserve l'adhésion au niveau de l'établissement et le rôle général.
+- `school_memberships` conserve l'adhésion au niveau de l'établissement et le rôle général (`school_admin`, enseignant, élève, parent ou comptable). Le rôle `school_admin` est distinct du Directeur du primaire.
 - `school_units` représente les unités primaire, collège, lycée, technique ou supérieur.
 - `school_unit_memberships` attribue un rôle à un utilisateur dans une unité précise.
 - Les données métier doivent porter `school_id` et, lorsqu'elles sont propres à un niveau, `unit_id`.
