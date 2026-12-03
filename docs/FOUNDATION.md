@@ -19,7 +19,7 @@
 
 ## Supabase setup
 1. Open Supabase Dashboard → SQL Editor → New query.
-2. Run `supabase/migrations/0001_platform_foundation.sql`, then `supabase/migrations/0002_role_scope_and_licenses.sql`.
+2. Run migrations `0001_platform_foundation.sql`, `0002_role_scope_and_licenses.sql`, then `0003_hierarchical_school_management.sql` in order.
 3. In Project Settings → API, copy the Project URL and publishable (or anon) key.
 4. Add them to Vercel → Project Settings → Environment Variables:
    - `VITE_SUPABASE_URL`
