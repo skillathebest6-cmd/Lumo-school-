@@ -9,6 +9,9 @@ const unitTemplates = [
   { level: 'technical', name: 'Enseignement technique', manager_title: 'Directeur de l’enseignement technique' },
   { level: 'higher', name: 'Enseignement supérieur', manager_title: 'Recteur de l’enseignement supérieur' },
 ]
+const africanCurrencies = [
+  ['DZD','Dinar algérien'],['AOA','Kwanza angolais'],['XOF','Franc CFA BCEAO'],['XAF','Franc CFA BEAC'],['BWP','Pula botswanais'],['BIF','Franc burundais'],['CVE','Escudo cap-verdien'],['KMF','Franc comorien'],['CDF','Franc congolais'],['DJF','Franc djiboutien'],['EGP','Livre égyptienne'],['ERN','Nakfa érythréen'],['SZL','Lilangeni'],['ETB','Birr éthiopien'],['GMD','Dalasi gambien'],['GHS','Cedi ghanéen'],['GNF','Franc guinéen'],['KES','Shilling kényan'],['LSL','Loti lésothan'],['LRD','Dollar libérien'],['LYD','Dinar libyen'],['MGA','Ariary malgache'],['MWK','Kwacha malawien'],['MUR','Roupie mauricienne'],['MAD','Dirham marocain'],['MZN','Metical mozambicain'],['NAD','Dollar namibien'],['NGN','Naira nigérian'],['RWF','Franc rwandais'],['STN','Dobra santoméen'],['SCR','Roupie seychelloise'],['SLL','Leone sierra-léonais'],['SOS','Shilling somalien'],['ZAR','Rand sud-africain'],['SSP','Livre sud-soudanaise'],['SDG','Livre soudanaise'],['TZS','Shilling tanzanien'],['TND','Dinar tunisien'],['UGX','Shilling ougandais'],['ZMW','Kwacha zambien'],['ZWL','Dollar zimbabwéen'],['MRU','Ouguiya mauritanienne']
+]
 const money = n => new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }).format(n)
 const date = v => v ? new Intl.DateTimeFormat('fr-FR', { dateStyle: 'medium' }).format(new Date(v)) : '—'
 
@@ -36,7 +39,7 @@ export default function App() {
   const [showPassword, setShowPassword] = useState(false)
   const [showConfirmPassword, setShowConfirmPassword] = useState(false)
   const [signIn, setSignIn] = useState({ email: '', password: '' })
-  const [signUp, setSignUp] = useState({ fullName: '', email: '', password: '', confirmPassword: '', schoolName: '', licenseCode: '' })
+  const [signUp, setSignUp] = useState({ fullName: '', email: '', password: '', confirmPassword: '', schoolName: '', licenseCode: '', currency_code: 'GNF' })
   const [schoolWorkspace, setSchoolWorkspace] = useState(null)
   const [schoolWorkspaceLoading, setSchoolWorkspaceLoading] = useState(false)
   const [activationForm, setActivationForm] = useState({ schoolName: '', licenseCode: '' })
@@ -84,7 +87,7 @@ export default function App() {
     let alive = true
     setSchoolWorkspaceLoading(true)
     supabase.from('school_memberships')
-      .select('role,schools(name,license_expires_at,status)')
+      .select('role,schools(name,license_expires_at,status,currency_code)')
       .eq('user_id', session.user.id)
       .eq('is_active', true)
       .limit(1)
@@ -152,9 +155,16 @@ export default function App() {
           p_slug: slug
         })
         if (redeemError) throw redeemError
-        setNotice('Félicitations ! Votre école « ' + signUp.schoolName.trim() + ' » est créée et activée. Votre espace scolaire est maintenant associé à ce compte.')
+        if (schoolId) {
+          const { error: currencyError } = await supabase.from('schools').update({ currency_code: signUp.currency_code }).eq('id', schoolId)
+          if (currencyError) throw currencyError
+        }
+        const { data: membership, error: membershipError } = await supabase.from('school_memberships').select('role,schools(name,license_expires_at,status,currency_code)').eq('user_id', data.session.user.id).eq('is_active', true).limit(1).maybeSingle()
+        if (membershipError) throw membershipError
+        setSchoolWorkspace(membership || null)
+        setNotice('Félicitations ! Votre école « ' + signUp.schoolName.trim() + ' » est créée et activée. Votre espace scolaire est prêt.')
       }
-      setSignUp({ fullName: '', email: '', password: '', confirmPassword: '', schoolName: '', licenseCode: '' })
+      setSignUp({ fullName: '', email: '', password: '', confirmPassword: '', schoolName: '', licenseCode: '', currency_code: 'GNF' })
     } catch (e2) {
       setError(e2.message || 'Impossible de créer et activer l’établissement.')
     } finally { setLoading(false) }
@@ -267,6 +277,7 @@ export default function App() {
           <Field label="Nom complet du responsable"><div className="auth-input-wrap"><UserRound size={17}/><input required minLength={2} autoComplete="name" value={signUp.fullName} onChange={e=>setSignUp({...signUp,fullName:e.target.value})} className="auth-input" placeholder="Votre nom complet"/></div></Field>
           <Field label="Nom de l’établissement"><div className="auth-input-wrap"><School size={17}/><input required minLength={2} value={signUp.schoolName} onChange={e=>setSignUp({...signUp,schoolName:e.target.value})} className="auth-input" placeholder="Nom officiel de votre école"/></div></Field>
           <Field label="Code de licence fourni par LUMO"><div className="auth-input-wrap"><KeyRound size={17}/><input required value={signUp.licenseCode} onChange={e=>setSignUp({...signUp,licenseCode:e.target.value.toUpperCase()})} className="auth-input uppercase tracking-wider" placeholder="Saisissez votre code"/></div></Field>
+          <Field label="Devise principale de l’établissement"><select required className="field" value={signUp.currency_code} onChange={e=>setSignUp({...signUp,currency_code:e.target.value})}>{africanCurrencies.map(([code,label])=><option key={code} value={code}>{label} ({code})</option>)}</select></Field>
           <Field label="Adresse e-mail du responsable"><div className="auth-input-wrap"><Mail size={17}/><input required type="email" autoComplete="email" value={signUp.email} onChange={e=>setSignUp({...signUp,email:e.target.value})} className="auth-input" placeholder="vous@exemple.com"/></div></Field>
           <Field label="Mot de passe"><div className="auth-input-wrap"><LockKeyhole size={17}/><input required minLength={8} type={showPassword?'text':'password'} autoComplete="new-password" value={signUp.password} onChange={e=>setSignUp({...signUp,password:e.target.value})} className="auth-input" placeholder="8 caractères minimum"/><button type="button" className="auth-eye" onClick={()=>setShowPassword(!showPassword)} aria-label="Afficher ou masquer">{showPassword?<EyeOff size={17}/>:<Eye size={17}/>}</button></div></Field>
           <Field label="Confirmer le mot de passe"><div className="auth-input-wrap"><LockKeyhole size={17}/><input required minLength={8} type={showConfirmPassword?'text':'password'} autoComplete="new-password" value={signUp.confirmPassword} onChange={e=>setSignUp({...signUp,confirmPassword:e.target.value})} className="auth-input" placeholder="Répétez le mot de passe"/><button type="button" className="auth-eye" onClick={()=>setShowConfirmPassword(!showConfirmPassword)} aria-label="Afficher ou masquer">{showConfirmPassword?<EyeOff size={17}/>:<Eye size={17}/>}</button></div></Field>
