@@ -689,6 +689,7 @@ function ClassLeaderWorkspace({workspace,userEmail,onSignOut,language='fr'}) {
   }catch(e){setError(e.message||'Chargement impossible.')}
  },[school.id,classLabel,selectedDate]);
  useEffect(()=>{load()},[load]);
+ useEffect(()=>{if(tab!=='chat'||!group?.id)return;const timer=window.setInterval(async()=>{const {data,error:e}=await supabase.from('class_chat_messages').select('id,message,sender_id,created_at').eq('group_id',group.id).order('created_at').limit(150);if(!e)setMessages(data||[])},10000);return()=>window.clearInterval(timer)},[tab,group?.id]);
  async function mark(st,status){
   setBusy(true);setError('');
   try{const {data:u,error:ue}=await supabase.auth.getUser();if(ue)throw ue;
