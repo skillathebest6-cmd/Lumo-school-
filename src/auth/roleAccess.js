@@ -1,6 +1,6 @@
 // UI permission map. Database RLS remains the actual security boundary.
 export const ROLE = Object.freeze({
-  PLATFORM_ADMIN: 'platform_admin',
+  PLATFORM_ADMIN: 'super_admin',
   DIRECTOR: 'director',
   TEACHER: 'teacher',
   STUDENT: 'student',
@@ -68,7 +68,6 @@ export const ROLE_ACCESS = Object.freeze({
     'accounting.receipts.manage',
     'accounting.balances.read',
     'accounting.reports.read',
-    'accounting.students.read_basic',
   ],
 })
 
