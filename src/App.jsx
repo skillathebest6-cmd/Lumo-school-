@@ -16,6 +16,7 @@ const africanCurrencies = [
 ]
 const money = n => new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }).format(n)
 const date = v => v ? new Intl.DateTimeFormat('fr-FR', { dateStyle: 'medium' }).format(new Date(v)) : '—'
+const authRedirectUrl = () => new URL('/', window.location.origin).toString()
 
 function PublicReceiptVerification({paymentId}) {
   const [state,setState]=useState({loading:true,data:null,error:''})
@@ -265,7 +266,10 @@ export default function App() {
       const email = signUp.email.trim().toLowerCase()
       const { data, error: signUpError } = await supabase.auth.signUp({
         email, password: signUp.password,
-        options: { data: { full_name: signUp.fullName.trim() } }
+        options: {
+          data: { full_name: signUp.fullName.trim() },
+          emailRedirectTo: authRedirectUrl(),
+        }
       })
       if (signUpError) throw signUpError
       if (!data.session) {
@@ -313,7 +317,7 @@ export default function App() {
     if(joinForm.password!==joinForm.confirmPassword){setError('Les deux mots de passe ne correspondent pas.');return}
     setLoading(true)
     try{
-      const redirectUrl='https://lumo-school-git-feat-platform-foundation-matengbeh-innovation.vercel.app'
+      const redirectUrl=authRedirectUrl()
       const {data,error:signUpError}=await supabase.auth.signUp({
         email,
         password:joinForm.password,
