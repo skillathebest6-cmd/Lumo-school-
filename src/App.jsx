@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { supabase, isSupabaseConfigured } from './lib/supabase'
 import { translateLumoText } from './i18n'
+import LumoLearningHub from './LumoLearningHub'
 import { LayoutDashboard, School, KeyRound, Users, LogOut, Plus, RefreshCw, Search, Copy, CheckCircle2, AlertCircle, Menu, X, GraduationCap, ShieldCheck, Clock3, Globe2, Eye, EyeOff, ArrowRight, Sparkles, BookOpen, LockKeyhole, Mail, UserRound, Send, Bot, Wallet, Printer, Download, Camera, TrendingUp, CalendarCheck, BookMarked, ImagePlus, Video, VideoOff, Mic, MicOff, PhoneOff, PhoneCall, CalendarDays, ArrowLeft } from 'lucide-react'
 
 const unitTemplates = [
@@ -734,7 +735,7 @@ function StudentParentWorkspace({workspace,userEmail,onSignOut,language='fr',onL
       const [g,a,h,p,d]=await Promise.all([
         supabase.from('student_assessments').select('id,student_id,subject,assessment_name,score,max_score,assessment_date,remarks').eq('school_id',school.id).in('student_id',ids).order('assessment_date',{ascending:false}),
         supabase.from('student_attendance').select('id,student_id,attendance_date,status,reason').eq('school_id',school.id).in('student_id',ids).order('attendance_date',{ascending:false}).limit(100),
-        supabase.from('school_homework').select('id,class_label,subject_label,title,instructions,due_date,created_at').eq('school_id',school.id).in('class_label',classes).order('created_at',{ascending:false}).limit(100),
+        supabase.from('school_homework').select('id,class_label,subject_label,title,instructions,due_date,created_at,attachment_path,assignment_type').eq('school_id',school.id).in('class_label',classes).order('created_at',{ascending:false}).limit(100),
         supabase.from('student_payments').select('id,student_id,receipt_number,amount,currency_code,created_at').eq('school_id',school.id).in('student_id',ids).order('created_at',{ascending:false}).limit(100),
         supabase.from('school_academic_documents').select('id,student_id,document_type,serial_number,average,status,issued_at,verification_token').eq('school_id',school.id).in('student_id',ids).order('issued_at',{ascending:false}).limit(100)
       ])
@@ -767,6 +768,7 @@ function StudentParentWorkspace({workspace,userEmail,onSignOut,language='fr',onL
   }
   return <div className="min-h-screen bg-[#f4f6fb] p-4 md:p-8" dir={language==='ar'?'rtl':'ltr'}><div className="mx-auto max-w-6xl"><header className="mb-6 flex items-center justify-between"><div><div className="text-[10px] font-black uppercase tracking-widest text-cyan-700">LUMO SCHOOL · {isParent?'ESPACE PARENT':'ESPACE ÉLÈVE'}</div><h1 className="text-2xl font-black">{school.name}</h1><p className="mt-1 text-xs text-slate-500">{userEmail}</p></div><div className="flex items-center gap-2"><select aria-label="Langue de l’application" value={language} onChange={e=>onLanguageChange(e.target.value)} className="rounded-xl border border-slate-200 bg-white px-2 py-2 text-xs"><option value="fr">Français</option><option value="en">English</option><option value="ar">العربية</option><option value="es">Español</option><option value="pt">Português</option></select><div className="flex items-center gap-2"><select aria-label="Langue de l’application" value={language} onChange={e=>onLanguageChange(e.target.value)} className="rounded-xl border border-slate-200 bg-white px-2 py-2 text-xs"><option value="fr">FR</option><option value="en">EN</option><option value="ar">AR</option><option value="es">ES</option><option value="pt">PT</option></select><button onClick={onSignOut} className="secondary"><LogOut size={15}/> Déconnexion</button></div></div></header>
     <SchoolAnnouncementsFeed schoolId={school.id} role={workspace.role}/>
+    <LumoLearningHub school={school} students={students} homework={homework} isParent={isParent}/>
     <MeetingsHub school={school} role={workspace.role} classes={classes}/>
     <div className="lumo-dashboard-hero rounded-3xl p-6 text-white"><div className="text-xs font-bold uppercase tracking-widest text-cyan-200">Mon espace scolaire</div><h2 className="mt-2 text-2xl font-black">{isParent?'Suivi de votre enfant':'Mon parcours scolaire'}</h2><p className="mt-2 text-sm text-slate-300">Consultez les informations scolaires autorisées par votre établissement.</p></div>
     {error&&<div className="mt-4 rounded-xl bg-rose-50 p-3 text-sm text-rose-700">{error}</div>}
