@@ -186,3 +186,61 @@ export function LumoExerciseBuilder({school,assignments=[]}) {
     </form>}
   </section>
 }
+
+
+export function LumoLibraryManager() {
+  const [items,setItems]=useState([])
+  const [file,setFile]=useState(null)
+  const [cover,setCover]=useState(null)
+  const [form,setForm]=useState({title:'',description:'',resource_type:'novel',subject_label:'Littérature',class_label:'',author_name:'Mohammed Kila',language_code:'fr',external_url:'',is_premium:true,is_published:false})
+  const [busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('')
+  const load=useCallback(async()=>{
+    const {data,error:e}=await supabase.from('learning_resources').select('id,title,resource_type,author_name,is_premium,is_published,created_at').is('school_id',null).order('created_at',{ascending:false}).limit(100)
+    if(e)setError(e.message);else setItems(data||[])
+  },[])
+  useEffect(()=>{load()},[load])
+  async function save(e){
+    e.preventDefault();setError('');setNotice('')
+    if(!form.title.trim()||(!file&&!form.external_url.trim())){setError('Ajoute un titre et un fichier ou une adresse de ressource.');return}
+    if(file&&file.size>20*1024*1024){setError('Le fichier principal ne doit pas dépasser 20 Mo.');return}
+    if(cover&&cover.size>5*1024*1024){setError('La couverture ne doit pas dépasser 5 Mo.');return}
+    setBusy(true);let contentPath=null,coverPath=null
+    try{
+      const {data:userData,error:userError}=await supabase.auth.getUser();if(userError)throw userError
+      const stamp=Date.now()+'-'+Math.random().toString(36).slice(2)
+      if(file){const ext=(file.name.split('.').pop()||'bin').toLowerCase().replace(/[^a-z0-9]/g,'');contentPath='global/'+stamp+'/content.'+ext;const {error:e}=await supabase.storage.from('lumo-learning-files').upload(contentPath,file,{contentType:file.type||'application/octet-stream',upsert:false});if(e)throw e}
+      if(cover){const ext=(cover.name.split('.').pop()||'jpg').toLowerCase().replace(/[^a-z0-9]/g,'');coverPath='global/'+stamp+'/cover.'+ext;const {error:e}=await supabase.storage.from('lumo-learning-files').upload(coverPath,cover,{contentType:cover.type||'image/jpeg',upsert:false});if(e)throw e}
+      const {error:e}=await supabase.from('learning_resources').insert({
+        school_id:null,title:form.title.trim(),description:form.description.trim(),resource_type:form.resource_type,
+        subject_label:form.subject_label.trim()||null,class_label:form.class_label.trim()||null,
+        author_name:form.author_name.trim()||null,language_code:form.language_code,
+        content_path:contentPath,external_url:form.external_url.trim()||null,cover_path:coverPath,
+        is_premium:form.is_premium,is_published:form.is_published,created_by:userData.user.id
+      })
+      if(e)throw e
+      setNotice('Ressource ajoutée au catalogue central LUMO.')
+      setForm(v=>({...v,title:'',description:'',external_url:''}));setFile(null);setCover(null)
+      await load()
+    }catch(err){if(contentPath)await supabase.storage.from('lumo-learning-files').remove([contentPath]);if(coverPath)await supabase.storage.from('lumo-learning-files').remove([coverPath]);setError(err.message||'Ajout impossible.')}finally{setBusy(false)}
+  }
+  async function togglePublish(item){const {error:e}=await supabase.from('learning_resources').update({is_published:!item.is_published}).eq('id',item.id);if(e)setError(e.message);else{setNotice('Publication mise à jour.');await load()}}
+  return <section className="panel mt-5">
+    <div className="flex items-center gap-2"><Library size={19} className="text-violet-700"/><div><h2 className="font-black">Catalogue central · LUMO LEARNING HUB</h2><p className="mt-1 text-xs text-slate-500">Ajoute les romans, livres et ressources qui seront accessibles aux établissements disposant d’une licence active.</p></div></div>
+    {error&&<p className="mt-3 rounded-lg bg-rose-50 p-3 text-xs text-rose-700">{error}</p>}{notice&&<p className="mt-3 rounded-lg bg-emerald-50 p-3 text-xs text-emerald-700">{notice}</p>}
+    <form onSubmit={save} className="mt-4 grid gap-3 sm:grid-cols-2">
+      <label className="text-xs font-bold">Titre<input required className="field mt-1" value={form.title} onChange={e=>setForm(v=>({...v,title:e.target.value}))} placeholder="Titre du roman ou de la ressource"/></label>
+      <label className="text-xs font-bold">Type<select className="field mt-1" value={form.resource_type} onChange={e=>setForm(v=>({...v,resource_type:e.target.value}))}>{[['novel','Roman'],['book','Livre'],['course','Cours'],['worksheet','Fiche / exercice'],['reference','Référence'],['video','Vidéo'],['audio','Audio']].map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label>
+      <label className="text-xs font-bold">Auteur<input className="field mt-1" value={form.author_name} onChange={e=>setForm(v=>({...v,author_name:e.target.value}))}/></label>
+      <label className="text-xs font-bold">Matière / domaine<input className="field mt-1" value={form.subject_label} onChange={e=>setForm(v=>({...v,subject_label:e.target.value}))}/></label>
+      <label className="text-xs font-bold">Classe ciblée (facultatif)<input className="field mt-1" value={form.class_label} onChange={e=>setForm(v=>({...v,class_label:e.target.value}))} placeholder="Vide = toutes les classes"/></label>
+      <label className="text-xs font-bold">Langue<select className="field mt-1" value={form.language_code} onChange={e=>setForm(v=>({...v,language_code:e.target.value}))}><option value="fr">Français</option><option value="en">English</option><option value="ar">العربية</option><option value="es">Español</option><option value="pt">Português</option></select></label>
+      <label className="text-xs font-bold sm:col-span-2">Présentation<textarea rows="2" className="field mt-1" value={form.description} onChange={e=>setForm(v=>({...v,description:e.target.value}))}/></label>
+      <label className="text-xs font-bold sm:col-span-2">Fichier PDF / EPUB / vidéo / audio (20 Mo max)<input type="file" className="field mt-1" accept=".pdf,.epub,.mp4,.mp3,.m4a,application/pdf,application/epub+zip,video/mp4,audio/mpeg,audio/mp4" onChange={e=>setFile(e.target.files?.[0]||null)}/></label>
+      <label className="text-xs font-bold">Couverture (facultatif)<input type="file" className="field mt-1" accept="image/png,image/jpeg,image/webp" onChange={e=>setCover(e.target.files?.[0]||null)}/></label>
+      <label className="text-xs font-bold">Lien externe (facultatif)<input type="url" className="field mt-1" value={form.external_url} onChange={e=>setForm(v=>({...v,external_url:e.target.value}))} placeholder="https://…"/></label>
+      <div className="flex flex-wrap items-center gap-4 text-xs sm:col-span-2"><label className="flex items-center gap-2"><input type="checkbox" checked={form.is_premium} onChange={e=>setForm(v=>({...v,is_premium:e.target.checked}))}/> Collection premium incluse dans la licence</label><label className="flex items-center gap-2"><input type="checkbox" checked={form.is_published} onChange={e=>setForm(v=>({...v,is_published:e.target.checked}))}/> Publier immédiatement</label></div>
+      <button disabled={busy} className="primary sm:col-span-2"><Upload size={15}/>{busy?'Ajout en cours…':'Ajouter au catalogue central'}</button>
+    </form>
+    <div className="mt-6"><h3 className="font-black">Ressources du catalogue ({items.length})</h3><div className="mt-3 divide-y divide-slate-100">{items.map(item=><div key={item.id} className="flex flex-wrap items-center justify-between gap-3 py-3"><div><div className="font-bold">{item.title}</div><div className="text-[10px] text-slate-500">{kindLabel[item.resource_type]} · {item.author_name||'Auteur non renseigné'} · {item.is_premium?'Licence premium':'Catalogue standard'}</div></div><button onClick={()=>togglePublish(item)} className={item.is_published?'secondary':'primary'}>{item.is_published?'Dépublier':'Publier'}</button></div>)}{!items.length&&<p className="py-4 text-xs text-slate-400">Le catalogue est encore vide. Tu pourras y importer tes romans et les ressources autorisées.</p>}</div></div>
+  </section>
+}
