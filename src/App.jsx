@@ -1040,10 +1040,10 @@ function SchoolAdminWorkspace({workspace,userEmail,onSignOut,language='fr',onLan
   const school = workspace.schools || {}
   const schoolId = school.id
   const isSchoolAdmin = workspace.role === 'school_admin'
-  const [section,setSection] = useState('overview')
+  const [section,setSectionState] = useState('overview')
   const sectionHistory = useRef([])
-  const navigateSection = (next) => { if(next!==section){sectionHistory.current=[...sectionHistory.current,section].slice(-30);setSection(next)} }
-  const goBackSection = () => { const previous=sectionHistory.current.pop()||'overview';setSection(previous);setMobileNav(false) }
+  const setSection = (next) => { const resolved=typeof next==='function'?next(section):next; if(resolved!==section)sectionHistory.current=[...sectionHistory.current,section].slice(-30);setSectionState(resolved) }
+  const goBackSection = () => { const previous=sectionHistory.current.pop()||'overview';setSectionState(previous);setMobileNav(false) }
   const [students,setStudents] = useState([])
   const [units,setUnits] = useState([])
   const [classTuitions,setClassTuitions] = useState([])
@@ -1485,7 +1485,7 @@ function SchoolAdminWorkspace({workspace,userEmail,onSignOut,language='fr',onLan
       <div className="mt-7 space-y-6">
         {menuGroups.map(group=><div key={group.title}>
           <div className="mb-2 px-3 text-[9px] font-black uppercase tracking-[.2em] text-slate-500">{group.title}</div>
-          <nav aria-label={group.title} className="space-y-1">{group.items.filter(Boolean).map(item=><button key={item.id} type="button" onClick={()=>{if(item.classLabel){navigateSection('students');setSelectedClass(item.classLabel)}else{navigateSection(item.id);if(item.id==='students')setSelectedClass('all')}setMobileNav(false)}} className={`lumo-nav-item w-full min-w-0 flex-nowrap ${section===item.id||(item.classLabel&&section==='students'&&selectedClass===item.classLabel)?'lumo-nav-active':''}`}><item.icon size={17} className="shrink-0"/><span className="min-w-0 flex-1 whitespace-nowrap text-left leading-5">{item.label}</span>{section===item.id&&<span className="ml-auto h-1.5 w-1.5 rounded-full bg-current"/>}</button>)}</nav>
+          <nav aria-label={group.title} className="space-y-1">{group.items.filter(Boolean).map(item=><button key={item.id} type="button" onClick={()=>{if(item.classLabel){setSection('students');setSelectedClass(item.classLabel)}else{setSection(item.id);if(item.id==='students')setSelectedClass('all')}setMobileNav(false)}} className={`lumo-nav-item w-full min-w-0 flex-nowrap ${section===item.id||(item.classLabel&&section==='students'&&selectedClass===item.classLabel)?'lumo-nav-active':''}`}><item.icon size={17} className="shrink-0"/><span className="min-w-0 flex-1 whitespace-nowrap text-left leading-5">{item.label}</span>{section===item.id&&<span className="ml-auto h-1.5 w-1.5 rounded-full bg-current"/>}</button>)}</nav>
         </div>)}
       </div>
       <div className="mt-auto pt-7">
