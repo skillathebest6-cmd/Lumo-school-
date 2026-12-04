@@ -35,7 +35,7 @@ Deno.serve(async (req: Request) => {
 
   try {
     const authHeader = req.headers.get("Authorization") || "";
-    const token = authHeader.replace(/^Bearer\\s+/i, "");
+    const token = authHeader.replace(/^Bearer\s+/i, "");
     if (!token) return json({ error: "Authentication required" }, 401, origin);
 
     const url = Deno.env.get("SUPABASE_URL")!;
@@ -72,7 +72,7 @@ Deno.serve(async (req: Request) => {
       return json({ admins }, 200, origin);
     }
 
-    if (!["grant", "revoke"].includes(action) || !email || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) {
+    if (!["grant", "revoke"].includes(action) || !email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       return json({ error: "Action or email invalid" }, 400, origin);
     }
 
@@ -106,7 +106,15 @@ Deno.serve(async (req: Request) => {
       entity_id: target.id,
       metadata: { email, previous_role: currentRole || null, next_role: action === "grant" ? "platform_admin" : null },
     });
-    if (auditError) throw auditError;
+    if (auditError) {
+      const { error: rollbackError } = await admin.auth.admin.updateUserById(target.id, {
+        app_metadata: target.app_metadata || {},
+      });
+      if (rollbackError) {
+        throw new Error("Audit logging failed and the role rollback could not be confirmed. Manual security review is required.");
+      }
+      return json({ error: "Role change cancelled because the audit log could not be recorded." }, 500, origin);
+    }
 
     return json({
       success: true,
