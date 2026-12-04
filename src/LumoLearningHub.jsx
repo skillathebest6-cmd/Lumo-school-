@@ -136,3 +136,53 @@ export default function LumoLearningHub({ school, students = [], homework = [], 
     {tab==='exercise'&&selectedExercise&&<div className="lumo-panel"><button onClick={()=>{setTab('exercises');setResult(null)}} className="secondary mb-4"><ArrowLeft size={14}/> Retour aux exercices</button><div className="text-[10px] font-bold uppercase tracking-wider text-violet-700">{selectedExercise.class_label} · {selectedExercise.subject_label}</div><h3 className="mt-1 text-xl font-black">{selectedExercise.title}</h3><p className="mt-2 text-sm text-slate-600">{selectedExercise.description}</p><div className="mt-5 space-y-4">{questions.map((q,i)=><section key={q.id} className="rounded-xl border border-slate-200 p-4"><div className="flex items-start justify-between gap-3"><h4 className="font-bold">{i+1}. {q.prompt}</h4><span className="shrink-0 text-[10px] text-slate-400">{q.points} pt(s)</span></div>{q.question_type==='single_choice'?<div className="mt-3 space-y-2">{(q.options||[]).map((option,j)=><label key={j} className="flex cursor-pointer items-center gap-2 rounded-lg bg-slate-50 p-3 text-sm"><input type="radio" name={q.id} checked={answers[q.id]===option} onChange={()=>setAnswers(v=>({...v,[q.id]:option}))}/>{option}</label>)}</div>:q.question_type==='true_false'?<div className="mt-3 flex gap-2">{['true','false'].map(v=><button key={v} onClick={()=>setAnswers(a=>({...a,[q.id]:v==='true'}))} className={'rounded-lg px-4 py-2 text-sm font-bold '+(answers[q.id]===(v==='true')?'bg-violet-700 text-white':'bg-slate-100')}>{v==='true'?'Vrai':'Faux'}</button>)}</div>:<input className="field mt-3" value={answers[q.id]||''} onChange={e=>setAnswers(v=>({...v,[q.id]:e.target.value}))} placeholder="Ta réponse"/>}</section>)}</div>{result?<div className="mt-5 rounded-2xl bg-emerald-50 p-4"><div className="flex items-center gap-2 text-emerald-800"><Award size={20}/><strong>Correction terminée</strong></div><div className="mt-2 text-3xl font-black text-emerald-900">{result.score}/{result.max_score}</div><div className="mt-3 space-y-2">{(result.feedback||[]).map((f,i)=><div key={f.question_id} className="rounded-lg bg-white p-3 text-xs"><div className="flex items-center gap-2">{f.correct?<CheckCircle2 size={15} className="text-emerald-600"/>:<Clock3 size={15} className="text-rose-600"/>}<b>{i+1}. {f.prompt}</b></div>{f.explanation&&<p className="mt-1 text-slate-500">{f.explanation}</p>}</div>)}</div></div>:<button disabled={busy||!questions.length||isParent} onClick={submitExercise} className="primary mt-5 w-full"><CheckCircle2 size={15}/> Corriger automatiquement</button>}</div>}
   </section>
 }
+
+
+export function LumoExerciseBuilder({school,assignments=[]}) {
+  const classes=[...new Set(assignments.map(a=>a.class_label))].sort((a,b)=>a.localeCompare(b,'fr'))
+  const [form,setForm]=useState({title:'',description:'',class_label:classes[0]||'',subject_label:assignments[0]?.subject_label||''})
+  const [questions,setQuestions]=useState([{prompt:'',question_type:'single_choice',options:'',answer:'',explanation:'',points:'1'}])
+  const [busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('')
+  const subjects=[...new Set(assignments.filter(a=>a.class_label===form.class_label).map(a=>a.subject_label))]
+  function updateQuestion(index,patch){setQuestions(items=>items.map((q,i)=>i===index?{...q,...patch}:q))}
+  async function publish(e){
+    e.preventDefault();setError('');setNotice('')
+    if(!form.title.trim()||!form.class_label||!form.subject_label){setError('Complète le titre, la classe et la matière.');return}
+    const payload=questions.map(q=>({...q,points:Number(q.points),options:q.question_type==='single_choice'?q.options.split('|').map(x=>x.trim()).filter(Boolean):[]}))
+    if(payload.some(q=>!q.prompt.trim()||!q.answer.trim()||(q.question_type==='single_choice'&&(q.options.length<2||!q.options.includes(q.answer))))){setError('Vérifie chaque question : les QCM doivent avoir au moins deux choix et une bonne réponse parmi les choix.');return}
+    setBusy(true)
+    try{
+      const {error:e}=await supabase.rpc('publish_lumo_exercise',{p_school_id:school.id,p_title:form.title.trim(),p_description:form.description.trim(),p_class_label:form.class_label,p_subject_label:form.subject_label,p_questions:payload})
+      if(e)throw e
+      setNotice('Exercice publié. Les élèves de la classe peuvent maintenant le réaliser et obtenir une correction automatique.')
+      setForm(v=>({...v,title:'',description:''}))
+      setQuestions([{prompt:'',question_type:'single_choice',options:'',answer:'',explanation:'',points:'1'}])
+    }catch(err){setError(err.message||'Publication impossible.')}finally{setBusy(false)}
+  }
+  return <section className="lumo-panel mt-5">
+    <div className="flex items-center gap-2"><Brain size={18} className="text-violet-700"/><h3 className="font-black">Créer un exercice interactif</h3></div>
+    <p className="mt-1 text-xs text-slate-500">Les réponses correctes restent privées. LUMO effectue la correction sur le serveur.</p>
+    {error&&<p className="mt-3 rounded-lg bg-rose-50 p-3 text-xs text-rose-700">{error}</p>}
+    {notice&&<p className="mt-3 rounded-lg bg-emerald-50 p-3 text-xs text-emerald-700">{notice}</p>}
+    {!assignments.length?<p className="mt-4 rounded-xl bg-amber-50 p-3 text-xs text-amber-800">Aucune classe ou matière n’est encore attribuée à ce compte.</p>:<form onSubmit={publish} className="mt-4 space-y-4">
+      <div className="grid gap-3 sm:grid-cols-2">
+        <label className="text-xs font-bold">Titre<input required className="field mt-1" value={form.title} onChange={e=>setForm(v=>({...v,title:e.target.value}))} placeholder="Ex. Révision sur les fractions"/></label>
+        <label className="text-xs font-bold">Classe<select className="field mt-1" value={form.class_label} onChange={e=>{const c=e.target.value;const sub=assignments.find(a=>a.class_label===c)?.subject_label||'';setForm(v=>({...v,class_label:c,subject_label:sub}))}}>{classes.map(c=><option key={c}>{c}</option>)}</select></label>
+        <label className="text-xs font-bold">Matière<select className="field mt-1" value={form.subject_label} onChange={e=>setForm(v=>({...v,subject_label:e.target.value}))}>{subjects.map(x=><option key={x}>{x}</option>)}</select></label>
+        <label className="text-xs font-bold">Description<input className="field mt-1" value={form.description} onChange={e=>setForm(v=>({...v,description:e.target.value}))} placeholder="Objectif de l’exercice"/></label>
+      </div>
+      {questions.map((q,i)=><div key={i} className="rounded-2xl border border-slate-200 p-4">
+        <div className="mb-3 flex items-center justify-between"><strong className="text-sm">Question {i+1}</strong>{questions.length>1&&<button type="button" onClick={()=>setQuestions(v=>v.filter((_,n)=>n!==i))} className="text-xs font-bold text-rose-600">Supprimer</button>}</div>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <label className="text-xs font-bold sm:col-span-2">Consigne<textarea required rows="2" className="field mt-1" value={q.prompt} onChange={e=>updateQuestion(i,{prompt:e.target.value})}/></label>
+          <label className="text-xs font-bold">Type<select className="field mt-1" value={q.question_type} onChange={e=>updateQuestion(i,{question_type:e.target.value,options:'',answer:''})}><option value="single_choice">QCM · choix unique</option><option value="true_false">Vrai ou faux</option><option value="short_text">Réponse courte exacte</option></select></label>
+          <label className="text-xs font-bold">Points<input type="number" min="0.5" max="100" step="0.5" className="field mt-1" value={q.points} onChange={e=>updateQuestion(i,{points:e.target.value})}/></label>
+          {q.question_type==='single_choice'&&<label className="text-xs font-bold sm:col-span-2">Choix séparés par le symbole |<input required className="field mt-1" value={q.options} onChange={e=>updateQuestion(i,{options:e.target.value})} placeholder="Option A | Option B | Option C"/></label>}
+          <label className="text-xs font-bold">{q.question_type==='true_false'?'Bonne réponse':'Réponse correcte'}{q.question_type==='true_false'?<select className="field mt-1" value={q.answer} onChange={e=>updateQuestion(i,{answer:e.target.value})}><option value="">Choisir</option><option value="true">Vrai</option><option value="false">Faux</option></select>:<input required className="field mt-1" value={q.answer} onChange={e=>updateQuestion(i,{answer:e.target.value})} placeholder={q.question_type==='single_choice'?'Copier exactement un choix':'Réponse attendue'}/>}</label>
+          <label className="text-xs font-bold">Explication après correction<input className="field mt-1" value={q.explanation} onChange={e=>updateQuestion(i,{explanation:e.target.value})} placeholder="Explication facultative"/></label>
+        </div>
+      </div>)}
+      <div className="flex flex-wrap gap-2"><button type="button" onClick={()=>setQuestions(v=>[...v,{prompt:'',question_type:'single_choice',options:'',answer:'',explanation:'',points:'1'}])} className="secondary"><Plus size={14}/> Ajouter une question</button><button disabled={busy} className="primary"><Send size={14}/>{busy?'Publication…':'Publier pour les élèves'}</button></div>
+    </form>}
+  </section>
+}
