@@ -180,3 +180,28 @@ input,select,textarea{scroll-margin-top:90px}
 @media(prefers-reduced-motion:reduce){
   *,*:before,*:after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
 }
+
+
+/* LUMO SCHOOL — polished responsive visual refresh */
+.lumo-workspace{background:#f5f6fb!important;color:#20243a}
+.lumo-sidebar{background:linear-gradient(180deg,#30205f 0%,#241747 100%)!important;box-shadow:8px 0 30px #21154418}
+.lumo-nav-item{color:#e6e0f5;border-radius:12px;margin:2px 0}
+.lumo-nav-item:hover{background:#ffffff16;color:#fff}
+.lumo-nav-active{background:#f4d94e!important;color:#282044!important;box-shadow:0 6px 18px #100a2b30;font-weight:850}
+.lumo-topbar{background:#ffffff!important;border-bottom:1px solid #eceaf3;box-shadow:0 3px 18px #21154408}
+.lumo-dashboard-hero,.lumo-hero{background:linear-gradient(115deg,#39236f 0%,#5b3b9c 62%,#7655b6 100%)!important;border-radius:22px;color:#fff}
+.lumo-stat-violet{border-top:4px solid #7753c8!important;background:linear-gradient(145deg,#fff,#f8f5ff)!important}
+.lumo-stat-green{border-top:4px solid #20a66b!important;background:linear-gradient(145deg,#fff,#f2fbf6)!important}
+.lumo-stat-red{border-top:4px solid #e45a69!important;background:linear-gradient(145deg,#fff,#fff5f5)!important}
+.lumo-stat-orange{border-top:4px solid #e79a36!important;background:linear-gradient(145deg,#fff,#fff9ef)!important}
+.lumo-panel,.lumo-progress-panel,.lumo-workspace .panel{border:1px solid #ebe9f2!important;border-radius:19px!important;background:#fff!important;box-shadow:0 7px 24px #2920440a!important}
+.lumo-primary,.lumo-workspace .primary{background:linear-gradient(110deg,#39236f,#6846a8)!important}
+.lumo-workspace .field{border-radius:11px;border-color:#e4e0ed}
+@media(max-width:767px){
+ .lumo-workspace main{width:100%!important;min-width:0!important}
+ .lumo-workspace .lumo-sidebar{width:min(86vw,320px)!important;max-width:320px!important}
+ .lumo-workspace .lumo-dashboard-hero,.lumo-workspace .lumo-hero{padding:18px!important;border-radius:16px!important}
+ .lumo-workspace .lumo-stat,.lumo-workspace .lumo-panel,.lumo-workspace .lumo-progress-panel,.lumo-workspace .panel{padding:14px!important;border-radius:15px!important}
+ .lumo-workspace .lumo-stat>strong{font-size:clamp(21px,6.5vw,28px)!important}
+ .lumo-workspace input,.lumo-workspace select,.lumo-workspace textarea{font-size:16px!important}
+}
