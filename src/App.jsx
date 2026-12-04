@@ -110,7 +110,7 @@ export default function App() {
   const [schoolWorkspace, setSchoolWorkspace] = useState(null)
   const [schoolWorkspaceLoading, setSchoolWorkspaceLoading] = useState(false)
   const [activationForm, setActivationForm] = useState({ schoolName: '', licenseCode: '' })
-  const [joinForm,setJoinForm] = useState({email:'',accessCode:''})
+  const [joinForm,setJoinForm] = useState({email:'',password:'',confirmPassword:'',accessCode:''})
   const [pendingJoinCode,setPendingJoinCode] = useState(()=>typeof window!=='undefined'?(window.localStorage.getItem('lumo_pending_invite')||''):'')
 
   useEffect(()=>{try{localStorage.setItem('lumo_language',lang)}catch{}},[lang])
@@ -309,21 +309,27 @@ export default function App() {
     const code=joinForm.accessCode.trim().toUpperCase()
     if(!email){setError('Saisis ton adresse e-mail.');return}
     if(code.length<8){setError('Saisis le code d’accès transmis par ton établissement.');return}
+    if(joinForm.password.length<8){setError('Le mot de passe doit contenir au moins 8 caractères.');return}
+    if(joinForm.password!==joinForm.confirmPassword){setError('Les deux mots de passe ne correspondent pas.');return}
     setLoading(true)
     try{
+      const redirectUrl='https://lumo-school-git-feat-platform-foundation-matengbeh-innovation.vercel.app'
+      const {data,error:signUpError}=await supabase.auth.signUp({
+        email,
+        password:joinForm.password,
+        options:{emailRedirectTo:redirectUrl}
+      })
+      if(signUpError)throw signUpError
       window.localStorage.setItem('lumo_pending_invite',code)
       setPendingJoinCode(code)
-      const {error:otpError}=await supabase.auth.signInWithOtp({
-        email,
-        options:{emailRedirectTo:(['localhost','127.0.0.1'].includes(window.location.hostname)?'https://lumo-school-git-feat-platform-foundation-matengbeh-innovation.vercel.app':window.location.origin)}
-      })
-      if(otpError)throw otpError
-      setNotice('Un lien sécurisé vient d’être envoyé à cette adresse. Ouvre-le pour confirmer ton e-mail : LUMO retrouvera automatiquement ton dossier et activera le rôle associé au code.')
-      setJoinForm({email:'',accessCode:''})
+      if(data.session){
+        setNotice('Compte créé. LUMO associe maintenant ton profil à l’établissement.')
+      }else{
+        setNotice('Compte créé. Consulte ta boîte e-mail et confirme ton adresse grâce au lien reçu. LUMO associera ensuite automatiquement ton profil à l’établissement.')
+      }
+      setJoinForm({email:'',password:'',confirmPassword:'',accessCode:''})
     }catch(err){
-      window.localStorage.removeItem('lumo_pending_invite')
-      setPendingJoinCode('')
-      setError(err.message||'Impossible d’envoyer le lien de vérification.')
+      setError(err.message||'Impossible de créer le compte.')
     }finally{setLoading(false)}
   }
 
@@ -439,6 +445,8 @@ export default function App() {
           <button disabled={loading} className="auth-submit">{loading?'Connexion…':<>Se connecter <ArrowRight size={17}/></>}</button>
         </form> : authMode==='join' ? <form onSubmit={handleJoinSchool} className="mt-5 space-y-3 auth-form">
           <Field label="Adresse e-mail"><div className="auth-input-wrap"><Mail size={17}/><input required type="email" autoComplete="email" value={joinForm.email} onChange={e=>setJoinForm({...joinForm,email:e.target.value})} className="auth-input" placeholder="vous@exemple.com"/></div></Field>
+          <Field label="Mot de passe"><div className="auth-input-wrap"><KeyRound size={17}/><input required type="password" minLength={8} autoComplete="new-password" value={joinForm.password} onChange={e=>setJoinForm({...joinForm,password:e.target.value})} className="auth-input" placeholder="Au moins 8 caractères"/></div></Field>
+          <Field label="Confirmer le mot de passe"><div className="auth-input-wrap"><KeyRound size={17}/><input required type="password" minLength={8} autoComplete="new-password" value={joinForm.confirmPassword} onChange={e=>setJoinForm({...joinForm,confirmPassword:e.target.value})} className="auth-input" placeholder="Répétez le mot de passe"/></div></Field>
           <Field label="Code d’accès fourni par l’école"><div className="auth-input-wrap"><KeyRound size={17}/><input required value={joinForm.accessCode} onChange={e=>setJoinForm({...joinForm,accessCode:e.target.value.toUpperCase()})} className="auth-input uppercase tracking-wider" placeholder="Code personnel"/></div></Field>
           <p className="pt-1 text-[11px] leading-relaxed text-slate-500">Le code définit votre établissement et vos permissions. Ne partagez pas ce code.</p>
           <button disabled={loading} className="auth-submit">{loading?'Création du compte…':<>Créer mon compte et rejoindre l’école <ArrowRight size={17}/></>}</button>
