@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { supabase } from './lib/supabase'
-import { BookOpen, FileText, Headphones, Video, Search, Download, Clock3, CheckCircle2, Upload, GraduationCap, Library, Brain, ChevronRight, ArrowLeft, Send, Award } from 'lucide-react'
+import { BookOpen, FileText, Headphones, Video, Search, Download, Clock3, CheckCircle2, Upload, GraduationCap, Library, Brain, ChevronRight, ArrowLeft, Send, Award, Plus } from 'lucide-react'
 
 const kindLabel = { course:'Cours', worksheet:'Fiche / exercice', book:'Livre', novel:'Roman', video:'Vidéo', audio:'Audio', reference:'Référence' }
 const kindIcon = { course:BookOpen, worksheet:FileText, book:BookOpen, novel:Library, video:Video, audio:Headphones, reference:GraduationCap }
