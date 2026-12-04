@@ -110,8 +110,8 @@ export default function App() {
   const [schoolWorkspace, setSchoolWorkspace] = useState(null)
   const [schoolWorkspaceLoading, setSchoolWorkspaceLoading] = useState(false)
   const [activationForm, setActivationForm] = useState({ schoolName: '', licenseCode: '' })
-  const [joinForm,setJoinForm] = useState({email:'',password:'',confirmPassword:'',accessCode:''})
-  const [pendingJoinCode,setPendingJoinCode] = useState(()=>typeof window!=='undefined'?(window.sessionStorage.getItem('lumo_pending_invite')||''):'')
+  const [joinForm,setJoinForm] = useState({email:'',accessCode:''})
+  const [pendingJoinCode,setPendingJoinCode] = useState(()=>typeof window!=='undefined'?(window.localStorage.getItem('lumo_pending_invite')||''):'')
 
   useEffect(()=>{try{localStorage.setItem('lumo_language',lang)}catch{}},[lang])
   useEffect(()=>{
@@ -210,7 +210,7 @@ export default function App() {
       else{
         const {data:membership,error:membershipError}=await supabase.from('school_memberships').select('role,class_label,schools(id,name,license_expires_at,status,currency_code,logo_path,stamp_path)').eq('user_id',session.user.id).eq('is_active',true).limit(1).maybeSingle()
         if(membershipError){setError(membershipError.message);redeemingInviteRef.current=false;return}
-        setSchoolWorkspace(membership||null);setPendingJoinCode('');window.sessionStorage.removeItem('lumo_pending_invite');setNotice('Votre compte est associé à votre établissement avec le rôle prévu par votre code.');redeemingInviteRef.current=false
+        setSchoolWorkspace(membership||null);setPendingJoinCode('');window.localStorage.removeItem('lumo_pending_invite');setNotice('Votre compte est associé à votre établissement avec le rôle prévu par votre code.');redeemingInviteRef.current=false
       }
     })()
     return()=>{active=false}
@@ -305,41 +305,26 @@ export default function App() {
   }
   async function handleJoinSchool(e) {
     e.preventDefault();setError('');setNotice('')
-    if(joinForm.password.length<8){setError('Le mot de passe doit contenir au moins 8 caractères.');return}
-    if(joinForm.password!==joinForm.confirmPassword){setError('Les deux mots de passe ne correspondent pas.');return}
-    if(joinForm.accessCode.trim().length<8){setError('Saisis le code d’accès transmis par ton établissement.');return}
+    const email=joinForm.email.trim().toLowerCase()
+    const code=joinForm.accessCode.trim().toUpperCase()
+    if(!email){setError('Saisis ton adresse e-mail.');return}
+    if(code.length<8){setError('Saisis le code d’accès transmis par ton établissement.');return}
     setLoading(true)
     try{
-      const email=joinForm.email.trim().toLowerCase()
-      const {data,error:signupError}=await supabase.auth.signUp({email,password:joinForm.password,options:{data:{}}})
-      if(signupError){
-        if(signupError.code!=='user_already_exists')throw signupError
-        const {data:loginData,error:loginError}=await supabase.auth.signInWithPassword({email,password:joinForm.password})
-        if(loginError)throw new Error('Ce compte existe déjà. Vérifie son mot de passe dans Connexion, puis réessaie avec le code.')
-        setSession(loginData.session)
-        const {error:redeemError}=await supabase.rpc('redeem_school_invitation',{p_code:joinForm.accessCode.trim().toUpperCase()})
-        if(redeemError)throw redeemError
-        const {data:membership,error:membershipError}=await supabase.from('school_memberships').select('role,class_label,schools(id,name,license_expires_at,status,currency_code,logo_path,stamp_path)').eq('user_id',loginData.user.id).eq('is_active',true).limit(1).maybeSingle()
-        if(membershipError)throw membershipError
-        setSchoolWorkspace(membership||null)
-        setNotice('Compte connecté et rattaché à l’établissement avec le rôle attribué.')
-      }else if(!data.session){
-        setPendingJoinCode(joinForm.accessCode.trim().toUpperCase());window.sessionStorage.setItem('lumo_pending_invite',joinForm.accessCode.trim().toUpperCase())
-        setSignIn({email,password:''})
-        setAuthMode('login')
-        setNotice('Compte créé. Confirme ton adresse e-mail, puis connecte-toi : ton code sera appliqué automatiquement.')
-      }else{
-        setSession(data.session)
-        const {error:joinError}=await supabase.rpc('redeem_school_invitation',{p_code:joinForm.accessCode.trim().toUpperCase()})
-        if(joinError)throw joinError
-        const {data:membership,error:membershipError}=await supabase.from('school_memberships').select('role,class_label,schools(id,name,license_expires_at,status,currency_code,logo_path,stamp_path)').eq('user_id',data.session.user.id).eq('is_active',true).limit(1).maybeSingle()
-        if(membershipError)throw membershipError
-        setSchoolWorkspace(membership||null)
-        setNotice('Bienvenue ! Ton compte est associé à ton établissement avec le rôle attribué.')
-      }
-      setJoinForm({email:'',password:'',confirmPassword:'',accessCode:''})
-    }catch(err){setError(err.message||'Impossible de rejoindre cet établissement.')}
-    finally{setLoading(false)}
+      window.localStorage.setItem('lumo_pending_invite',code)
+      setPendingJoinCode(code)
+      const {error:otpError}=await supabase.auth.signInWithOtp({
+        email,
+        options:{emailRedirectTo:window.location.origin}
+      })
+      if(otpError)throw otpError
+      setNotice('Un lien sécurisé vient d’être envoyé à cette adresse. Ouvre-le pour confirmer ton e-mail : LUMO retrouvera automatiquement ton dossier et activera le rôle associé au code.')
+      setJoinForm({email:'',accessCode:''})
+    }catch(err){
+      window.localStorage.removeItem('lumo_pending_invite')
+      setPendingJoinCode('')
+      setError(err.message||'Impossible d’envoyer le lien de vérification.')
+    }finally{setLoading(false)}
   }
 
   async function activateExistingSchool(e) {
@@ -455,8 +440,6 @@ export default function App() {
         </form> : authMode==='join' ? <form onSubmit={handleJoinSchool} className="mt-5 space-y-3 auth-form">
           <Field label="Adresse e-mail"><div className="auth-input-wrap"><Mail size={17}/><input required type="email" autoComplete="email" value={joinForm.email} onChange={e=>setJoinForm({...joinForm,email:e.target.value})} className="auth-input" placeholder="vous@exemple.com"/></div></Field>
           <Field label="Code d’accès fourni par l’école"><div className="auth-input-wrap"><KeyRound size={17}/><input required value={joinForm.accessCode} onChange={e=>setJoinForm({...joinForm,accessCode:e.target.value.toUpperCase()})} className="auth-input uppercase tracking-wider" placeholder="Code personnel"/></div></Field>
-          <Field label="Mot de passe"><div className="auth-input-wrap"><LockKeyhole size={17}/><input required minLength={8} type={showPassword?'text':'password'} autoComplete="new-password" value={joinForm.password} onChange={e=>setJoinForm({...joinForm,password:e.target.value})} className="auth-input" placeholder="8 caractères minimum"/><button type="button" className="auth-eye" onClick={()=>setShowPassword(!showPassword)}>{showPassword?<EyeOff size={17}/>:<Eye size={17}/>}</button></div></Field>
-          <Field label="Confirmer le mot de passe"><div className="auth-input-wrap"><LockKeyhole size={17}/><input required minLength={8} type={showConfirmPassword?'text':'password'} autoComplete="new-password" value={joinForm.confirmPassword} onChange={e=>setJoinForm({...joinForm,confirmPassword:e.target.value})} className="auth-input" placeholder="Répétez le mot de passe"/><button type="button" className="auth-eye" onClick={()=>setShowConfirmPassword(!showConfirmPassword)}>{showConfirmPassword?<EyeOff size={17}/>:<Eye size={17}/>}</button></div></Field>
           <p className="pt-1 text-[11px] leading-relaxed text-slate-500">Le code définit votre établissement et vos permissions. Ne partagez pas ce code.</p>
           <button disabled={loading} className="auth-submit">{loading?'Création du compte…':<>Créer mon compte et rejoindre l’école <ArrowRight size={17}/></>}</button>
         </form> : <form onSubmit={handleSignUp} className="mt-5 space-y-3 auth-form">
