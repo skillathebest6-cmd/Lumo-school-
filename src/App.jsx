@@ -739,6 +739,7 @@ function StudentParentWorkspace({workspace,userEmail,onSignOut,language='fr',onL
     }catch(err){setError(err.message||'Impossible de charger votre espace.')}
   },[school.id,isParent])
   useEffect(()=>{load()},[load])
+  const classes=[...new Set(students.map(student=>student.class_label).filter(Boolean))]
   const fmtDate=v=>v?date(v):'—'
   async function printReportCard(student){
     const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
