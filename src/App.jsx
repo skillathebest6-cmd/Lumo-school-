@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { supabase, isSupabaseConfigured } from './lib/supabase'
 import { translateLumoText } from './i18n'
-import LumoLearningHub, { LumoExerciseBuilder } from './LumoLearningHub'
+import LumoLearningHub, { LumoExerciseBuilder, LumoLibraryManager } from './LumoLearningHub'
 import { LayoutDashboard, School, KeyRound, Users, LogOut, Plus, RefreshCw, Search, Copy, CheckCircle2, AlertCircle, Menu, X, GraduationCap, ShieldCheck, Clock3, Globe2, Eye, EyeOff, ArrowRight, Sparkles, BookOpen, LockKeyhole, Mail, UserRound, Send, Bot, Wallet, Printer, Download, Camera, TrendingUp, CalendarCheck, BookMarked, ImagePlus, Video, VideoOff, Mic, MicOff, PhoneOff, PhoneCall, CalendarDays, ArrowLeft, FileText } from 'lucide-react'
 
 const unitTemplates = [
@@ -546,6 +546,7 @@ export default function App() {
           <p className="px-1 text-center text-xs text-slate-400">© 2026 LUMO SCHOOL · Un produit MATENGBEH INNOVATION</p>
         </div>}
         {page==='units' && <section className="panel"><h3 className="font-extrabold">Hiérarchie des établissements</h3><p className="mt-1 text-sm text-slate-500">Chaque responsable est limité à son unité. Les nominations nominatives seront activées avec le module d’invitation des comptes.</p><div className="mt-5 space-y-3">{schools.map(s=><div key={s.id} className="rounded-xl border border-slate-200 p-4"><div className="font-bold">{s.name}</div><div className="mt-3 grid gap-2 sm:grid-cols-2 xl:grid-cols-3">{units.filter(u=>u.school_id===s.id).map(u=><div key={u.id} className="rounded-lg bg-slate-50 p-3"><div className="text-xs font-bold text-cyan-800">{u.manager_title}</div><div className="mt-1 text-sm font-semibold">{u.name}</div><div className="mt-1 text-[11px] text-slate-500">{u.is_active?'Unité active':'Unité inactive'} · Responsable non nommé</div></div>)}</div></div>)}{schools.length===0&&<Empty>Les unités apparaîtront après la création du premier établissement.</Empty>}</div></section>}
+        {isFounder&&<LumoLibraryManager/>}
         <YasmineChat userRole={isFounder?'Fondateur':'Administrateur plateforme'} schoolName="" language={lang}/>
         <footer className="mt-8 flex flex-col items-center justify-between gap-2 border-t border-slate-200 pt-5 text-[11px] text-slate-400 sm:flex-row"><span>© 2026 LUMO SCHOOL · {workspaceTitle}</span><span className="flex items-center gap-1"><Globe2 size={13}/> Données synchronisées avec Supabase</span></footer>
       </div>
