@@ -2329,10 +2329,98 @@ const lumoAcademicMessages = {
   }
 };
 
+
+const lumoLearningMessages = {
+  en: {
+    "Apprendre au-delà de la salle de classe.":"Learn beyond the classroom.",
+    "Cours, livres, romans, devoirs et exercices interactifs réunis dans une bibliothèque numérique.":"Courses, books, novels, homework and interactive exercises in one digital library.",
+    "Ressources":"Resources","Exercices":"Exercises","Bibliothèque":"Library","Bibliothèque numérique":"Digital library",
+    "Exercices interactifs":"Interactive exercises","Devoirs":"Homework","Tout":"All","Fiches":"Worksheets","Livres":"Books","Romans":"Novels","Vidéos":"Videos","Audio":"Audio","Références":"References",
+    "Rechercher un livre, un cours…":"Search for a book or course…","Cours":"Courses","Fiche / exercice":"Worksheet / exercise","Roman":"Novel","Référence":"Reference",
+    "Ouvrir la ressource":"Open resource","Collection premium incluse":"Premium collection included","Collection standard":"Standard collection",
+    "Les contenus sont filtrés selon la classe de ton espace scolaire.":"Content is filtered by your school class.",
+    "Aucune ressource publiée ne correspond à cette recherche. Les contenus apparaîtront ici dès leur publication par LUMO ou l’établissement.":"No published resources match this search. Content will appear here when LUMO or your school publishes it.",
+    "Aucun devoir publié pour cette classe pour le moment.":"No homework has been published for this class yet.",
+    "Aucun exercice interactif publié pour cette classe.":"No interactive exercises have been published for this class.",
+    "Commencer":"Start","Retour aux exercices":"Back to exercises","Correction terminée":"Correction complete","Corriger automatiquement":"Auto-correct",
+    "Joindre ton travail (PDF, photo ou document · 20 Mo max)":"Attach your work (PDF, photo or document · 20 MB max)",
+    "Ou écris ta réponse ici…":"Or write your answer here…","Remettre mon devoir":"Submit my homework","Ton devoir a été remis à ton enseignant.":"Your homework has been submitted to your teacher.",
+    "Télécharger le document du professeur":"Download teacher's document","À reprendre":"Needs revision","Corrigé":"Graded","Remis":"Submitted",
+    "Ajoute un fichier ou saisis ta réponse avant de remettre le devoir.":"Attach a file or enter your answer before submitting.",
+    "Le fichier ne doit pas dépasser 20 Mo.":"The file must not exceed 20 MB.",
+    "Impossible de charger cet exercice.":"Unable to load this exercise.","Correction automatique impossible.":"Automatic grading failed.",
+    "Catalogue central · LUMO LEARNING HUB":"Central catalog · LUMO LEARNING HUB",
+    "Ajoute les romans, livres et ressources qui seront accessibles aux établissements disposant d’une licence active.":"Add novels, books and resources for schools with an active license.",
+    "Titre":"Title","Type":"Type","Auteur":"Author","Matière / domaine":"Subject / area","Classe ciblée (facultatif)":"Target class (optional)",
+    "Présentation":"Description","Fichier PDF / EPUB / vidéo / audio (20 Mo max)":"PDF / EPUB / video / audio file (20 MB max)",
+    "Couverture (facultatif)":"Cover (optional)","Lien externe (facultatif)":"External link (optional)",
+    "Collection premium incluse dans la licence":"Premium collection included in the license","Publier immédiatement":"Publish immediately",
+    "Ajouter au catalogue central":"Add to central catalog","Ressources du catalogue":"Catalog resources",
+    "Le catalogue est encore vide. Tu pourras y importer tes romans et les ressources autorisées.":"The catalog is still empty. You can import your novels and authorized resources here.",
+    "Ressource ajoutée au catalogue central LUMO.":"Resource added to the LUMO central catalog.",
+    "Publication mise à jour.":"Publication status updated.","Publier":"Publish","Dépublier":"Unpublish",
+    "Créer un exercice interactif":"Create an interactive exercise","Les réponses correctes restent privées. LUMO effectue la correction sur le serveur.":"Correct answers remain private. LUMO grades on the server.",
+    "Titre":"Title","Description":"Description","Consigne":"Question","Question":"Question","Questions":"Questions","Question à choix unique":"Single-choice question",
+    "QCM · choix unique":"MCQ · single choice","Vrai ou faux":"True or false","Réponse courte exacte":"Exact short answer",
+    "Bonne réponse":"Correct answer","Réponse correcte":"Correct answer","Choix séparés par le symbole |":"Options separated by the | symbol",
+    "Explication après correction":"Explanation after grading","Ajouter une question":"Add a question","Supprimer":"Delete",
+    "Publier pour les élèves":"Publish for students","Exercice publié. Les élèves de la classe peuvent maintenant le réaliser et obtenir une correction automatique.":"Exercise published. Students in the class can now complete it and receive automatic grading.",
+    "Aucune classe ou matière n’est encore attribuée à ce compte.":"No class or subject has been assigned to this account yet.",
+    "Complète le titre, la classe et la matière.":"Complete the title, class and subject.",
+    "Vérifie chaque question : les QCM doivent avoir au moins deux choix et une bonne réponse parmi les choix.":"Check each question: MCQs need at least two options and one correct option.",
+    "Devoirs sous forme de documents":"Document-based homework","Document à joindre":"Attach a document"
+  },
+  ar: {
+    "Apprendre au-delà de la salle de classe.":"التعلّم خارج الفصل الدراسي.",
+    "Cours, livres, romans, devoirs et exercices interactifs réunis dans une bibliothèque numérique.":"دروس وكتب وروايات وواجبات وتمارين تفاعلية في مكتبة رقمية واحدة.",
+    "Ressources":"الموارد","Exercices":"التمارين","Bibliothèque":"المكتبة","Bibliothèque numérique":"المكتبة الرقمية",
+    "Exercices interactifs":"تمارين تفاعلية","Devoirs":"الواجبات","Tout":"الكل","Fiches":"أوراق العمل","Livres":"الكتب","Romans":"الروايات","Vidéos":"الفيديوهات","Audio":"الصوتيات","Références":"المراجع",
+    "Rechercher un livre, un cours…":"ابحث عن كتاب أو درس…","Cours":"الدروس","Fiche / exercice":"ورقة عمل / تمرين","Roman":"رواية","Référence":"مرجع",
+    "Ouvrir la ressource":"فتح المورد","Collection premium incluse":"مجموعة مميزة مشمولة","Les contenus sont filtrés selon la classe de ton espace scolaire.":"يتم تصفية المحتوى حسب صفك الدراسي.",
+    "Commencer":"ابدأ","Retour aux exercices":"العودة إلى التمارين","Correction terminée":"اكتمل التصحيح","Corriger automatiquement":"تصحيح تلقائي",
+    "Ou écris ta réponse ici…":"أو اكتب إجابتك هنا…","Remettre mon devoir":"تسليم واجبي","Ton devoir a été remis à ton enseignant.":"تم تسليم واجبك إلى معلمك.",
+    "Télécharger le document du professeur":"تنزيل مستند المعلم","Corrigé":"تم التصحيح","Remis":"تم التسليم",
+    "Créer un exercice interactif":"إنشاء تمرين تفاعلي","Les réponses correctes restent privées. LUMO effectue la correction sur le serveur.":"تبقى الإجابات الصحيحة سرية. يقوم LUMO بالتصحيح على الخادم.",
+    "Titre":"العنوان","Type":"النوع","Auteur":"المؤلف","Matière / domaine":"المادة / المجال","Présentation":"الوصف",
+    "Ajouter au catalogue central":"إضافة إلى الفهرس المركزي","Ressources du catalogue":"موارد الفهرس","Publier":"نشر","Dépublier":"إلغاء النشر",
+    "Ajouter une question":"إضافة سؤال","Supprimer":"حذف","Publier pour les élèves":"النشر للطلاب"
+  },
+  es: {
+    "Apprendre au-delà de la salle de classe.":"Aprender más allá del aula.",
+    "Cours, livres, romans, devoirs et exercices interactifs réunis dans une bibliothèque numérique.":"Cursos, libros, novelas, tareas y ejercicios interactivos en una biblioteca digital.",
+    "Ressources":"Recursos","Exercices":"Ejercicios","Bibliothèque":"Biblioteca","Bibliothèque numérique":"Biblioteca digital",
+    "Exercices interactifs":"Ejercicios interactivos","Devoirs":"Tareas","Tout":"Todo","Fiches":"Fichas","Livres":"Libros","Romans":"Novelas","Vidéos":"Vídeos","Audio":"Audio","Références":"Referencias",
+    "Rechercher un livre, un cours…":"Buscar un libro o curso…","Cours":"Cursos","Fiche / exercice":"Ficha / ejercicio","Roman":"Novela","Référence":"Referencia",
+    "Ouvrir la ressource":"Abrir recurso","Collection premium incluse":"Colección prémium incluida","Les contenus sont filtrés selon la classe de ton espace scolaire.":"El contenido se filtra según tu clase.",
+    "Commencer":"Comenzar","Retour aux exercices":"Volver a los ejercicios","Correction terminée":"Corrección completada","Corriger automatiquement":"Corregir automáticamente",
+    "Ou écris ta réponse ici…":"O escribe tu respuesta aquí…","Remettre mon devoir":"Entregar mi tarea","Ton devoir a été remis à ton enseignant.":"Tu tarea se ha enviado al profesor.",
+    "Télécharger le document du professeur":"Descargar el documento del profesor","Corrigé":"Corregido","Remis":"Entregado",
+    "Créer un exercice interactif":"Crear un ejercicio interactivo","Les réponses correctes restent privées. LUMO effectue la correction sur le serveur.":"Las respuestas correctas permanecen privadas. LUMO corrige en el servidor.",
+    "Titre":"Título","Type":"Tipo","Auteur":"Autor","Matière / domaine":"Materia / área","Présentation":"Descripción",
+    "Ajouter au catalogue central":"Añadir al catálogo central","Ressources du catalogue":"Recursos del catálogo","Publier":"Publicar","Dépublier":"Retirar publicación",
+    "Ajouter une question":"Añadir una pregunta","Supprimer":"Eliminar","Publier pour les élèves":"Publicar para los estudiantes"
+  },
+  pt: {
+    "Apprendre au-delà de la salle de classe.":"Aprender para além da sala de aula.",
+    "Cours, livres, romans, devoirs et exercices interactifs réunis dans une bibliothèque numérique.":"Cursos, livros, romances, tarefas e exercícios interativos numa biblioteca digital.",
+    "Ressources":"Recursos","Exercices":"Exercícios","Bibliothèque":"Biblioteca","Bibliothèque numérique":"Biblioteca digital",
+    "Exercices interactifs":"Exercícios interativos","Devoirs":"Tarefas","Tout":"Tudo","Fiches":"Fichas","Livres":"Livros","Romans":"Romances","Vidéos":"Vídeos","Audio":"Áudio","Références":"Referências",
+    "Rechercher un livre, un cours…":"Pesquisar um livro ou curso…","Cours":"Cursos","Fiche / exercice":"Ficha / exercício","Roman":"Romance","Référence":"Referência",
+    "Ouvrir la ressource":"Abrir recurso","Collection premium incluse":"Coleção premium incluída","Les contenus sont filtrés selon la classe de ton espace scolaire.":"O conteúdo é filtrado de acordo com a sua turma.",
+    "Commencer":"Começar","Retour aux exercices":"Voltar aos exercícios","Correction terminée":"Correção concluída","Corriger automatiquement":"Corrigir automaticamente",
+    "Ou écris ta réponse ici…":"Ou escreva sua resposta aqui…","Remettre mon devoir":"Entregar minha tarefa","Ton devoir a été remis à ton enseignant.":"Sua tarefa foi enviada ao professor.",
+    "Télécharger le document du professeur":"Baixar o documento do professor","Corrigé":"Corrigido","Remis":"Entregue",
+    "Créer un exercice interactif":"Criar exercício interativo","Les réponses correctes restent privées. LUMO effectue la correction sur le serveur.":"As respostas corretas permanecem privadas. O LUMO corrige no servidor.",
+    "Titre":"Título","Type":"Tipo","Auteur":"Autor","Matière / domaine":"Disciplina / área","Présentation":"Descrição",
+    "Ajouter au catalogue central":"Adicionar ao catálogo central","Ressources du catalogue":"Recursos do catálogo","Publier":"Publicar","Dépublier":"Retirar publicação",
+    "Ajouter une question":"Adicionar uma pergunta","Supprimer":"Excluir","Publier pour les élèves":"Publicar para os alunos"
+  }
+};
+
 export function translateLumoText(value, language) {
   if (!value || language === 'fr' || !lumoMessages[language]) return value
   const source = String(value)
-  const dictionary = { ...(lumoAcademicMessages[language] || {}), ...lumoMessages[language], ...(lumoExtendedMessages[language] || {}), ...(lumoAuditMessages[language] || {}), ...(lumoFinalAuditMessages[language] || {}), ...(lumoLastMissingMessages[language] || {}), ...(lumoWelcomeMessages[language] || {}), ...(lumoExtendedCoverage[language] || {}), ...(lumoRoleVocabulary[language] || {}) }
+  const dictionary = { ...(lumoAcademicMessages[language] || {}), ...lumoMessages[language], ...(lumoExtendedMessages[language] || {}), ...(lumoAuditMessages[language] || {}), ...(lumoFinalAuditMessages[language] || {}), ...(lumoLastMissingMessages[language] || {}), ...(lumoWelcomeMessages[language] || {}), ...(lumoExtendedCoverage[language] || {}), ...(lumoRoleVocabulary[language] || {}), ...(lumoLearningMessages[language] || {}) }
   if (dictionary[source]) return dictionary[source]
   const trimmed = source.trim()
   if (dictionary[trimmed]) return source.replace(trimmed, dictionary[trimmed])
