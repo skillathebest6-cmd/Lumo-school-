@@ -221,9 +221,6 @@ input,select,textarea{scroll-margin-top:90px}
   overflow-wrap:normal!important;
   text-overflow:ellipsis;
 }
-:where(h1,h2,h3,h4,h5,h6,p,span,strong,em,b,i,small,label,legend,th,td,button,a,li,dt,dd,figcaption,.nav-item,.nav-active,.lumo-nav-item,.lumo-action,.action-card,.lumo-table-head){
-  min-width:max-content;
-}
 .lumo-workspace :where(h1,h2,h3,h4,h5,h6,p,span,strong,small,label,th,td,button,a,.lumo-nav-item,.lumo-action,.action-card){
   max-width:100%;
 }
