@@ -315,7 +315,7 @@ export default function App() {
       setPendingJoinCode(code)
       const {error:otpError}=await supabase.auth.signInWithOtp({
         email,
-        options:{emailRedirectTo:window.location.origin}
+        options:{emailRedirectTo:(['localhost','127.0.0.1'].includes(window.location.hostname)?'https://lumo-school-git-feat-platform-foundation-matengbeh-innovation.vercel.app':window.location.origin)}
       })
       if(otpError)throw otpError
       setNotice('Un lien sécurisé vient d’être envoyé à cette adresse. Ouvre-le pour confirmer ton e-mail : LUMO retrouvera automatiquement ton dossier et activera le rôle associé au code.')
