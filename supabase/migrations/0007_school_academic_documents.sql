@@ -31,6 +31,7 @@ create table public.school_academic_documents (
   id uuid primary key default gen_random_uuid(),
   school_id uuid not null references public.schools(id) on delete cascade,
   student_id uuid not null,
+  unit_id uuid,
   academic_period_id uuid references public.school_academic_periods(id) on delete set null,
   document_type text not null check (document_type in ('report_card','success_certificate')),
   serial_number text not null unique,
@@ -42,7 +43,9 @@ create table public.school_academic_documents (
   issued_at timestamptz not null default now(),
   created_at timestamptz not null default now(),
   constraint school_academic_documents_student_school_fk
-    foreign key (student_id, school_id) references public.students(id, school_id) on delete cascade
+    foreign key (student_id, school_id) references public.students(id, school_id) on delete cascade,
+  constraint school_academic_documents_unit_school_fk
+    foreign key (unit_id, school_id) references public.school_units(id, school_id) on delete cascade
 );
 create index if not exists school_academic_documents_school_period_idx
   on public.school_academic_documents(school_id, academic_period_id, issued_at desc);
@@ -56,6 +59,7 @@ using (
   or (private.has_school_role(school_id, array['school_admin']::public.school_role[]) or exists (
     select 1 from public.school_unit_memberships um
     where um.school_id = school_academic_documents.school_id
+      and um.unit_id = school_academic_documents.unit_id
       and um.user_id = (select auth.uid()) and um.is_active = true
       and um.role = any(array['director_primary','dg_college','proviseur_lycee','director_technical','rector_higher','deputy_director','general_secretary']::public.school_unit_role[])
   ))
@@ -69,6 +73,7 @@ using (
   or (private.has_school_role(school_id, array['school_admin']::public.school_role[]) or exists (
     select 1 from public.school_unit_memberships um
     where um.school_id = school_academic_documents.school_id
+      and um.unit_id = school_academic_documents.unit_id
       and um.user_id = (select auth.uid()) and um.is_active = true
       and um.role = any(array['director_primary','dg_college','proviseur_lycee','director_technical','rector_higher','deputy_director','general_secretary']::public.school_unit_role[])
   ))
@@ -78,6 +83,7 @@ with check (
   or (private.has_school_role(school_id, array['school_admin']::public.school_role[]) or exists (
     select 1 from public.school_unit_memberships um
     where um.school_id = school_academic_documents.school_id
+      and um.unit_id = school_academic_documents.unit_id
       and um.user_id = (select auth.uid()) and um.is_active = true
       and um.role = any(array['director_primary','dg_college','proviseur_lycee','director_technical','rector_higher','deputy_director','general_secretary']::public.school_unit_role[])
   ))
