@@ -192,7 +192,7 @@ export function LumoLibraryManager() {
   const [items,setItems]=useState([])
   const [file,setFile]=useState(null)
   const [cover,setCover]=useState(null)
-  const [form,setForm]=useState({title:'',description:'',resource_type:'novel',subject_label:'Littérature',class_label:'',author_name:'Mohammed Kila',language_code:'fr',external_url:'',is_premium:true,is_published:false})
+  const [form,setForm]=useState({title:'',description:'',resource_type:'novel',subject_label:'Littérature',class_label:'',author_name:'',language_code:'fr',external_url:'',is_premium:true,is_published:false})
   const [busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('')
   const load=useCallback(async()=>{
     const {data,error:e}=await supabase.from('learning_resources').select('id,title,resource_type,author_name,is_premium,is_published,created_at').is('school_id',null).order('created_at',{ascending:false}).limit(100)
@@ -230,7 +230,7 @@ export function LumoLibraryManager() {
     <form onSubmit={save} className="mt-4 grid gap-3 sm:grid-cols-2">
       <label className="text-xs font-bold">Titre<input required className="field mt-1" value={form.title} onChange={e=>setForm(v=>({...v,title:e.target.value}))} placeholder="Titre du roman ou de la ressource"/></label>
       <label className="text-xs font-bold">Type<select className="field mt-1" value={form.resource_type} onChange={e=>setForm(v=>({...v,resource_type:e.target.value}))}>{[['novel','Roman'],['book','Livre'],['course','Cours'],['worksheet','Fiche / exercice'],['reference','Référence'],['video','Vidéo'],['audio','Audio']].map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label>
-      <label className="text-xs font-bold">Auteur<input className="field mt-1" value={form.author_name} onChange={e=>setForm(v=>({...v,author_name:e.target.value}))}/></label>
+      <label className="text-xs font-bold">Auteur / autrice<input className="field mt-1" value={form.author_name} onChange={e=>setForm(v=>({...v,author_name:e.target.value}))} placeholder="Ton nom ou celui de l’auteur de l’œuvre"/></label>
       <label className="text-xs font-bold">Matière / domaine<input className="field mt-1" value={form.subject_label} onChange={e=>setForm(v=>({...v,subject_label:e.target.value}))}/></label>
       <label className="text-xs font-bold">Classe ciblée (facultatif)<input className="field mt-1" value={form.class_label} onChange={e=>setForm(v=>({...v,class_label:e.target.value}))} placeholder="Vide = toutes les classes"/></label>
       <label className="text-xs font-bold">Langue<select className="field mt-1" value={form.language_code} onChange={e=>setForm(v=>({...v,language_code:e.target.value}))}><option value="fr">Français</option><option value="en">English</option><option value="ar">العربية</option><option value="es">Español</option><option value="pt">Português</option></select></label>
