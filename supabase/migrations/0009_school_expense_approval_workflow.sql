@@ -1,3 +1,28 @@
+-- Create the expense ledger before applying its approval workflow.
+create table if not exists public.school_expenses (
+  id uuid primary key default gen_random_uuid(),
+  school_id uuid not null references public.schools(id) on delete cascade,
+  expense_date date not null default current_date,
+  category text not null check (length(trim(category)) between 1 and 100),
+  description text not null check (length(trim(description)) between 1 and 500),
+  amount numeric(14,2) not null check (amount > 0),
+  currency_code text not null default 'GNF' check (currency_code ~ '^[A-Z]{3}$'),
+  payment_method text not null default 'cash' check (payment_method in ('cash','bank_transfer','mobile_money','card','other')),
+  vendor text,
+  reference text,
+  created_by uuid not null references auth.users(id) on delete restrict,
+  status text not null default 'pending' check (status in ('pending','approved','rejected','legacy_record')),
+  attachment_path text,
+  approved_by uuid references auth.users(id) on delete set null,
+  approved_at timestamptz,
+  approval_note text,
+  created_at timestamptz not null default now()
+);
+create index if not exists school_expenses_school_date_idx
+  on public.school_expenses(school_id, expense_date desc);
+alter table public.school_expenses enable row level security;
+grant select, insert, update on public.school_expenses to authenticated;
+
 -- Expense approval workflow: accountant prepares, school administrator decides.
 alter table public.school_expenses
   add column if not exists status text not null default 'pending',
