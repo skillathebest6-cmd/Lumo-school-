@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { supabase, isSupabaseConfigured } from './lib/supabase'
 import { translateLumoText } from './i18n'
-import { LayoutDashboard, School, KeyRound, Users, LogOut, Plus, RefreshCw, Search, Copy, CheckCircle2, AlertCircle, Menu, X, GraduationCap, ShieldCheck, Clock3, Globe2, Eye, EyeOff, ArrowRight, Sparkles, BookOpen, LockKeyhole, Mail, UserRound, Send, Bot, Wallet, Printer, Download, Camera, TrendingUp, CalendarCheck, BookMarked, ImagePlus, Video, VideoOff, Mic, MicOff, PhoneOff, PhoneCall, CalendarDays } from 'lucide-react'
+import { LayoutDashboard, School, KeyRound, Users, LogOut, Plus, RefreshCw, Search, Copy, CheckCircle2, AlertCircle, Menu, X, GraduationCap, ShieldCheck, Clock3, Globe2, Eye, EyeOff, ArrowRight, Sparkles, BookOpen, LockKeyhole, Mail, UserRound, Send, Bot, Wallet, Printer, Download, Camera, TrendingUp, CalendarCheck, BookMarked, ImagePlus, Video, VideoOff, Mic, MicOff, PhoneOff, PhoneCall, CalendarDays, ArrowLeft } from 'lucide-react'
 
 const unitTemplates = [
   { level: 'primary', name: 'École primaire', manager_title: 'Directeur du primaire' },
@@ -81,6 +81,9 @@ export default function App() {
   const [demoWorkspace,setDemoWorkspace] = useState(null)
   const [booting, setBooting] = useState(true)
   const [page, setPage] = useState('overview')
+  const pageHistory = useRef([])
+  const navigatePage = (next) => { if(next!==page){pageHistory.current=[...pageHistory.current,page].slice(-30);setPage(next)} }
+  const goBackPage = () => { const previous=pageHistory.current.pop()||'overview';setPage(previous);setMobileNav(false) }
   const [lang, setLang] = useState(()=>{try{return localStorage.getItem('lumo_language')||'fr'}catch{return 'fr'}})
   const languageOriginals=useRef({text:new WeakMap(),attributes:new WeakMap()})
   const [mobileNav, setMobileNav] = useState(false)
@@ -510,11 +513,11 @@ export default function App() {
     <aside className={`${mobileNav?'fixed inset-0 z-40':'hidden'} md:relative md:flex md:w-72 md:flex-col bg-[#101c35] p-5 text-white`}>
       <div className="flex items-center justify-between"><Logo light/><button className="md:hidden" onClick={()=>setMobileNav(false)}><X/></button></div>
       <div className="mt-10 text-[10px] font-bold uppercase tracking-[.22em] text-slate-500">Administration plateforme</div>
-      <nav className="mt-3 space-y-1">{nav.map(({id,label,icon:Icon})=><button key={id} onClick={()=>{setPage(id);setMobileNav(false)}} className={`nav-item ${page===id?'nav-active':''}`}><Icon size={18}/>{label}</button>)}</nav>
+      <nav className="mt-3 space-y-1">{nav.map(({id,label,icon:Icon})=><button key={id} onClick={()=>{navigatePage(id);setMobileNav(false)}} className={`nav-item ${page===id?'nav-active':''}`}><Icon size={18}/>{label}</button>)}</nav>
       <div className="mt-auto rounded-2xl border border-white/10 bg-white/5 p-4"><div className="flex items-center gap-2 text-sm font-bold"><ShieldCheck size={17} className="text-cyan-300"/> {workspaceTitle}</div><p className="mt-2 break-all text-xs text-slate-400">{userEmail}</p><p className="mt-3 text-[10px] text-slate-500">{isFounder ? "Autorité du Fondateur" : "Accès opérationnel délégué"} · Tous établissements</p></div>
     </aside>
     <main className="min-w-0 flex-1">
-      <header className="lumo-topbar sticky top-0 z-20 flex items-center justify-between px-4 py-4 backdrop-blur md:px-8"><div className="flex items-center gap-3"><button className="md:hidden" onClick={()=>setMobileNav(true)}><Menu/></button><div><div className="text-xs text-slate-400">LUMO SCHOOL / {workspaceTitle}</div><h1 className="text-lg font-extrabold">{pageTitle}</h1></div></div><div className="flex items-center gap-2"><select aria-label="Langue" value={lang} onChange={e=>setLang(e.target.value)} className="rounded-xl border border-slate-200 bg-white px-2 py-2 text-xs"><option value="fr">FR</option><option value="en">EN</option><option value="ar">AR</option><option value="es">ES</option><option value="pt">PT</option></select><button onClick={loadData} className="icon-btn" title="Actualiser"><RefreshCw size={17}/></button><button onClick={handleSignOut} className="icon-btn" title="Déconnexion"><LogOut size={17}/></button></div></header>
+      <header className="lumo-topbar sticky top-0 z-20 flex items-center justify-between px-4 py-4 backdrop-blur md:px-8"><div className="flex items-center gap-3">{page!=='overview'&&<button type="button" onClick={goBackPage} className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 shadow-sm" aria-label="Retour"><ArrowLeft size={16}/><span>Retour</span></button>}<button className="md:hidden" onClick={()=>setMobileNav(true)}><Menu/></button><div><div className="text-xs text-slate-400">LUMO SCHOOL / {workspaceTitle}</div><h1 className="text-lg font-extrabold">{pageTitle}</h1></div></div><div className="flex items-center gap-2"><select aria-label="Langue" value={lang} onChange={e=>setLang(e.target.value)} className="rounded-xl border border-slate-200 bg-white px-2 py-2 text-xs"><option value="fr">FR</option><option value="en">EN</option><option value="ar">AR</option><option value="es">ES</option><option value="pt">PT</option></select><button onClick={loadData} className="icon-btn" title="Actualiser"><RefreshCw size={17}/></button><button onClick={handleSignOut} className="icon-btn" title="Déconnexion"><LogOut size={17}/></button></div></header>
       <div className="mx-auto max-w-[1480px] p-4 md:p-8">
         <div className="mb-7 flex flex-col justify-between gap-3 sm:flex-row sm:items-end"><div><p className="text-xs font-bold uppercase tracking-[.18em] text-cyan-700">Centre de contrôle global</p><h2 className="mt-2 text-2xl font-black md:text-3xl">{page === 'overview' ? `Bienvenue, ${workspaceTitle}` : pageTitle}</h2><p className="mt-2 text-sm text-slate-500">Supervision sécurisée de l’écosystème scolaire.</p></div><div className="flex items-center gap-2 rounded-xl bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-700"><span className="h-2 w-2 rounded-full bg-emerald-500"/> Base Supabase connectée</div></div>
         <Alerts error={error} notice={notice}/>
@@ -1038,6 +1041,9 @@ function SchoolAdminWorkspace({workspace,userEmail,onSignOut,language='fr',onLan
   const schoolId = school.id
   const isSchoolAdmin = workspace.role === 'school_admin'
   const [section,setSection] = useState('overview')
+  const sectionHistory = useRef([])
+  const navigateSection = (next) => { if(next!==section){sectionHistory.current=[...sectionHistory.current,section].slice(-30);setSection(next)} }
+  const goBackSection = () => { const previous=sectionHistory.current.pop()||'overview';setSection(previous);setMobileNav(false) }
   const [students,setStudents] = useState([])
   const [units,setUnits] = useState([])
   const [classTuitions,setClassTuitions] = useState([])
@@ -1479,7 +1485,7 @@ function SchoolAdminWorkspace({workspace,userEmail,onSignOut,language='fr',onLan
       <div className="mt-7 space-y-6">
         {menuGroups.map(group=><div key={group.title}>
           <div className="mb-2 px-3 text-[9px] font-black uppercase tracking-[.2em] text-slate-500">{group.title}</div>
-          <nav aria-label={group.title} className="space-y-1">{group.items.filter(Boolean).map(item=><button key={item.id} type="button" onClick={()=>{if(item.classLabel){setSection('students');setSelectedClass(item.classLabel)}else{setSection(item.id);if(item.id==='students')setSelectedClass('all')}setMobileNav(false)}} className={`lumo-nav-item w-full min-w-0 flex-nowrap ${section===item.id||(item.classLabel&&section==='students'&&selectedClass===item.classLabel)?'lumo-nav-active':''}`}><item.icon size={17} className="shrink-0"/><span className="min-w-0 flex-1 whitespace-nowrap text-left leading-5">{item.label}</span>{section===item.id&&<span className="ml-auto h-1.5 w-1.5 rounded-full bg-current"/>}</button>)}</nav>
+          <nav aria-label={group.title} className="space-y-1">{group.items.filter(Boolean).map(item=><button key={item.id} type="button" onClick={()=>{if(item.classLabel){navigateSection('students');setSelectedClass(item.classLabel)}else{navigateSection(item.id);if(item.id==='students')setSelectedClass('all')}setMobileNav(false)}} className={`lumo-nav-item w-full min-w-0 flex-nowrap ${section===item.id||(item.classLabel&&section==='students'&&selectedClass===item.classLabel)?'lumo-nav-active':''}`}><item.icon size={17} className="shrink-0"/><span className="min-w-0 flex-1 whitespace-nowrap text-left leading-5">{item.label}</span>{section===item.id&&<span className="ml-auto h-1.5 w-1.5 rounded-full bg-current"/>}</button>)}</nav>
         </div>)}
       </div>
       <div className="mt-auto pt-7">
@@ -1489,7 +1495,7 @@ function SchoolAdminWorkspace({workspace,userEmail,onSignOut,language='fr',onLan
     </aside>
     <main className="min-w-0 flex-1">
       <header className="lumo-topbar sticky top-0 z-30 flex items-center justify-between gap-3 px-4 py-3.5 md:px-8">
-        <div className="flex min-w-0 items-center gap-3"><button className="md:hidden rounded-xl border border-slate-200 bg-white p-2" onClick={()=>setMobileNav(true)}><Menu size={19}/></button><div className="min-w-0"><div className="truncate text-[10px] font-semibold uppercase tracking-wider text-slate-400">LUMO SCHOOL <span className="px-1">/</span> {school.name}</div><h1 className="truncate text-lg font-black tracking-tight text-[#10213d]">{heading}</h1></div></div>
+        <div className="flex min-w-0 items-center gap-2">{section!=='overview'&&<button type="button" onClick={goBackSection} className="inline-flex shrink-0 items-center gap-1 rounded-xl border border-slate-200 bg-white px-2.5 py-2 text-xs font-bold text-slate-700 shadow-sm" aria-label="Retour"><ArrowLeft size={16}/><span>Retour</span></button>}<button className="md:hidden rounded-xl border border-slate-200 bg-white p-2" onClick={()=>setMobileNav(true)}><Menu size={19}/></button><div className="min-w-0"><div className="truncate text-[10px] font-semibold uppercase tracking-wider text-slate-400">LUMO SCHOOL <span className="px-1">/</span> {school.name}</div><h1 className="truncate text-lg font-black tracking-tight text-[#10213d]">{heading}</h1></div></div>
         <div className="flex shrink-0 items-center gap-2"><select aria-label="Langue" value={language} onChange={e=>onLanguageChange(e.target.value)} className="rounded-xl border border-slate-200 bg-white px-2 py-2 text-xs"><option value="fr">FR</option><option value="en">EN</option><option value="ar">AR</option><option value="es">ES</option><option value="pt">PT</option></select><span className="hidden rounded-full border border-emerald-100 bg-emerald-50 px-3 py-2 text-[10px] font-bold text-emerald-700 sm:inline-flex">● Licence active</span><button onClick={loadWorkspace} className="icon-btn" title="Actualiser"><RefreshCw size={16}/></button><div className="hidden h-9 w-9 place-items-center rounded-full bg-gradient-to-br from-violet-100 to-cyan-100 text-xs font-black text-[#233b5b] sm:grid">{userEmail.slice(0,1).toUpperCase()}</div></div>
       </header>
     <SchoolAnnouncementsFeed schoolId={school.id} role={workspace.role}/>
