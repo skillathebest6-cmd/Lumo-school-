@@ -110,7 +110,7 @@ export default function App() {
   const [schoolWorkspace, setSchoolWorkspace] = useState(null)
   const [schoolWorkspaceLoading, setSchoolWorkspaceLoading] = useState(false)
   const [activationForm, setActivationForm] = useState({ schoolName: '', licenseCode: '' })
-  const [joinForm,setJoinForm] = useState({fullName:'',email:'',password:'',confirmPassword:'',accessCode:''})
+  const [joinForm,setJoinForm] = useState({email:'',password:'',confirmPassword:'',accessCode:''})
   const [pendingJoinCode,setPendingJoinCode] = useState(()=>typeof window!=='undefined'?(window.sessionStorage.getItem('lumo_pending_invite')||''):'')
 
   useEffect(()=>{try{localStorage.setItem('lumo_language',lang)}catch{}},[lang])
@@ -311,7 +311,7 @@ export default function App() {
     setLoading(true)
     try{
       const email=joinForm.email.trim().toLowerCase()
-      const {data,error:signupError}=await supabase.auth.signUp({email,password:joinForm.password,options:{data:{full_name:joinForm.fullName.trim()}}})
+      const {data,error:signupError}=await supabase.auth.signUp({email,password:joinForm.password,options:{data:{}}})
       if(signupError){
         if(signupError.code!=='user_already_exists')throw signupError
         const {data:loginData,error:loginError}=await supabase.auth.signInWithPassword({email,password:joinForm.password})
@@ -337,7 +337,7 @@ export default function App() {
         setSchoolWorkspace(membership||null)
         setNotice('Bienvenue ! Ton compte est associé à ton établissement avec le rôle attribué.')
       }
-      setJoinForm({fullName:'',email:'',password:'',confirmPassword:'',accessCode:''})
+      setJoinForm({email:'',password:'',confirmPassword:'',accessCode:''})
     }catch(err){setError(err.message||'Impossible de rejoindre cet établissement.')}
     finally{setLoading(false)}
   }
@@ -453,7 +453,6 @@ export default function App() {
           <Field label="Mot de passe"><div className="auth-input-wrap"><LockKeyhole size={17}/><input required type={showPassword?'text':'password'} autoComplete="current-password" value={signIn.password} onChange={e=>setSignIn({...signIn,password:e.target.value})} className="auth-input" placeholder="Votre mot de passe"/><button type="button" className="auth-eye" onClick={()=>setShowPassword(!showPassword)} aria-label="Afficher ou masquer le mot de passe">{showPassword?<EyeOff size={17}/>:<Eye size={17}/>}</button></div></Field>
           <button disabled={loading} className="auth-submit">{loading?'Connexion…':<>Se connecter <ArrowRight size={17}/></>}</button>
         </form> : authMode==='join' ? <form onSubmit={handleJoinSchool} className="mt-5 space-y-3 auth-form">
-          <Field label="Nom complet"><div className="auth-input-wrap"><UserRound size={17}/><input required minLength={2} autoComplete="name" value={joinForm.fullName} onChange={e=>setJoinForm({...joinForm,fullName:e.target.value})} className="auth-input" placeholder="Votre nom complet"/></div></Field>
           <Field label="Adresse e-mail"><div className="auth-input-wrap"><Mail size={17}/><input required type="email" autoComplete="email" value={joinForm.email} onChange={e=>setJoinForm({...joinForm,email:e.target.value})} className="auth-input" placeholder="vous@exemple.com"/></div></Field>
           <Field label="Code d’accès fourni par l’école"><div className="auth-input-wrap"><KeyRound size={17}/><input required value={joinForm.accessCode} onChange={e=>setJoinForm({...joinForm,accessCode:e.target.value.toUpperCase()})} className="auth-input uppercase tracking-wider" placeholder="Code personnel"/></div></Field>
           <Field label="Mot de passe"><div className="auth-input-wrap"><LockKeyhole size={17}/><input required minLength={8} type={showPassword?'text':'password'} autoComplete="new-password" value={joinForm.password} onChange={e=>setJoinForm({...joinForm,password:e.target.value})} className="auth-input" placeholder="8 caractères minimum"/><button type="button" className="auth-eye" onClick={()=>setShowPassword(!showPassword)}>{showPassword?<EyeOff size={17}/>:<Eye size={17}/>}</button></div></Field>
