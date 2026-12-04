@@ -1470,7 +1470,7 @@ function SchoolAdminWorkspace({workspace,userEmail,onSignOut,language='fr',onLan
     {title:'CONFIGURATION',items:[menu.find(x=>x.id==='settings')]}
   ]
   return <div className="lumo-workspace min-h-screen text-slate-900 md:flex" dir={language==='ar'?'rtl':'ltr'}>
-    <aside className={`lumo-sidebar ${mobileNav?'fixed inset-0 z-40 flex':'hidden'} md:relative md:flex md:flex-col p-5 text-white`}>
+    <aside className={`lumo-sidebar ${mobileNav?'fixed inset-0 z-[70] flex flex-col':'hidden'} md:relative md:flex md:flex-col p-5 text-white`}>
       <div className="flex items-center justify-between"><Logo light/><button className="md:hidden rounded-lg p-2 hover:bg-white/10" onClick={()=>setMobileNav(false)}><X/></button></div>
       <div className="mt-8 flex items-center gap-3 rounded-2xl border border-white/10 bg-white/[.06] p-3">
         <div className="grid h-10 w-10 place-items-center rounded-xl bg-gradient-to-br from-violet-500 via-fuchsia-500 to-amber-300 text-white"><School size={20}/></div>
