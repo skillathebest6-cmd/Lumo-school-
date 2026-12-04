@@ -221,3 +221,55 @@ input,select,textarea{scroll-margin-top:90px}
 .lumo-workspace :where(h1,h2,h3,h4,h5,h6,p,span,strong,small,label,th,td,button,a,.lumo-nav-item,.lumo-action,.action-card){
   max-width:100%;
 }
+
+
+/* Global form-field alignment: consistent sizing and responsive field columns */
+.lumo-workspace form,
+.auth-card form{
+  width:100%;
+  min-width:0;
+}
+.lumo-workspace form label,
+.auth-card form label{
+  display:block;
+  min-width:0;
+  line-height:1.45;
+}
+.lumo-workspace form :where(input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="submit"]):not([type="button"]),select,textarea),
+.auth-card form :where(input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="submit"]):not([type="button"]),select,textarea){
+  display:block;
+  width:100%;
+  max-width:100%;
+  min-width:0;
+  box-sizing:border-box;
+  margin-inline:0;
+}
+.lumo-workspace form :where(input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="submit"]):not([type="button"]),select),
+.auth-card form :where(input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="submit"]):not([type="button"]),select){
+  min-height:44px;
+}
+.lumo-workspace form textarea,
+.auth-card form textarea{
+  min-height:104px;
+  resize:vertical;
+}
+.lumo-workspace form :where(.field,.auth-input),
+.auth-card form :where(.field,.auth-input){
+  width:100%;
+  min-width:0;
+  max-width:100%;
+}
+.lumo-workspace form :where(.grid,.flex),
+.auth-card form :where(.grid,.flex){
+  min-width:0;
+}
+.lumo-workspace form :where(.grid > *, .flex > *),
+.auth-card form :where(.grid > *, .flex > *){
+  min-width:0;
+}
+@media(max-width:767px){
+  .lumo-workspace form :where(input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="submit"]):not([type="button"]),select,textarea),
+  .auth-card form :where(input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="submit"]):not([type="button"]),select,textarea){
+    font-size:16px!important;
+  }
+}
