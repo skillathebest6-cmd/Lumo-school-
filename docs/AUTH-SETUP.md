@@ -2,6 +2,8 @@
 
 ## Supabase Auth URL configuration
 
+The Vercel preview branch `fix/lumo-auth-schema-dec04` has its own branch-scoped `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` entries copied from the existing LUMO preview configuration. New preview builds on this branch will therefore use the same LUMO backend.
+
 In the Supabase project used by LUMO SCHOOL, open **Authentication → URL Configuration**.
 
 Set the Site URL to the canonical production LUMO domain. Add these Redirect URLs:
