@@ -1271,7 +1271,7 @@ function SchoolAdminWorkspace({workspace,userEmail,onSignOut,language='fr',onLan
         supabase.from('school_units').select('id,name,level,manager_title,is_active').eq('school_id',schoolId).order('created_at',{ascending:true}),
         supabase.from('student_payments').select('id,student_id,receipt_number,amount,currency_code,payment_method,created_at').eq('school_id',schoolId).order('created_at',{ascending:false}).limit(100),
         supabase.from('school_class_tuitions').select('id,class_label,amount,currency_code,academic_year').eq('school_id',schoolId).order('class_label',{ascending:true}).order('academic_year',{ascending:false}),
-        supabase.from('student_assessments').select('id,student_id,subject,assessment_name,score,max_score,assessment_date').eq('school_id',schoolId).order('assessment_date',{ascending:false}).limit(500),
+        supabase.from('student_assessments').select('id,student_id,subject,assessment_name,score,max_score,assessment_date,assessment_type').eq('school_id',schoolId).order('assessment_date',{ascending:false}).limit(1000),
         supabase.from('student_attendance').select('id,student_id,attendance_date,status').eq('school_id',schoolId).order('attendance_date',{ascending:false}).limit(1000),
         supabase.from('school_invitation_codes').select('id,role,unit_id,class_label,subject_label,student_id,staff_id,school_staff(full_name,email,employee_number),expires_at,max_uses,uses,is_active,created_at').eq('school_id',schoolId).order('created_at',{ascending:false}).limit(100),
         supabase.from('school_announcements').select('id,title,body,audience,published_at,expires_at,is_published,created_at').eq('school_id',schoolId).order('published_at',{ascending:false}).limit(100),
