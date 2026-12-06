@@ -19,6 +19,7 @@ const date = v => v ? new Intl.DateTimeFormat('fr-FR', { dateStyle: 'medium' }).
 const assessmentTypeOptions = system => system === 'anglophone'
   ? [{value:'monthly_quiz',label:'Monthly Quiz'},{value:'term_test',label:'Term Test'},{value:'term_exam',label:'Term Examination'}]
   : [{value:'monthly_evaluation',label:'Évaluation mensuelle'},{value:'quarterly_composition',label:'Composition trimestrielle'}]
+const isGradeAboveTwelve = (label,system) => system==='anglophone' && /^grade\\s*(?:1[3-9]|[2-9]\\d)\\b/i.test(String(label||'').trim())
 const assessmentTypeLabel = (type,system='francophone') => ({
   monthly_evaluation:'Évaluation mensuelle',quarterly_composition:'Composition trimestrielle',
   monthly_quiz:'Monthly Quiz',term_test:'Term Test',term_exam:'Term Examination',legacy:'Évaluation antérieure'
@@ -1416,6 +1417,7 @@ function SchoolAdminWorkspace({workspace,userEmail,onSignOut,language='fr',onLan
   async function addStudent(e) {
     e.preventDefault(); setError(''); setNotice('')
     if (!studentForm.first_name.trim() || !studentForm.last_name.trim()) { setError('Le prénom et le nom sont obligatoires.'); return }
+    if (isGradeAboveTwelve(studentForm.class_label,academicSystem)) { setError('Le système anglophone de LUMO SCHOOL s’arrête à Grade 12. Grade 13 et les niveaux supérieurs ne sont pas autorisés.'); return }
     if (units.some(u=>u.is_active) && !studentForm.unit_id) { setError('Sélectionnez le cycle ou l’unité de cet élève.'); return }
     const configuredTuition = classTuitions.find(t=>t.class_label.trim().toLowerCase()===studentForm.class_label.trim().toLowerCase())
     const fee = Number(configuredTuition ? configuredTuition.amount : studentForm.registration_fee), paid = Number(studentForm.amount_paid === '' ? 0 : studentForm.amount_paid)
