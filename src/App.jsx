@@ -575,7 +575,7 @@ function YasmineChat({userRole,schoolName,language='fr'}) {
   }
   function endAssistantDrag(e) {
     if(dragRef.current?.pointerId===e.pointerId){
-      suppressClickRef.current=dragRef.current.moved
+      suppressClickRef.current=e.type==='pointercancel'?false:dragRef.current.moved
       dragRef.current=null
     }
   }
