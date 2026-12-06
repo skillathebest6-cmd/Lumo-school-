@@ -205,3 +205,76 @@ input,select,textarea{scroll-margin-top:90px}
  .lumo-workspace .lumo-stat>strong{font-size:clamp(21px,6.5vw,28px)!important}
  .lumo-workspace input,.lumo-workspace select,.lumo-workspace textarea{font-size:16px!important}
 }
+
+/* Print isolation: when an academic document preview is open, print only the document. */
+@media print {
+  @page { size: A4 portrait; margin: 12mm; }
+  body:has(#lumo-academic-preview) {
+    background: #fff !important;
+    overflow: visible !important;
+  }
+  body:has(#lumo-academic-preview) * {
+    visibility: hidden !important;
+  }
+  body:has(#lumo-academic-preview) #lumo-academic-preview,
+  body:has(#lumo-academic-preview) #lumo-academic-preview * {
+    visibility: visible !important;
+  }
+  body:has(#lumo-academic-preview) [aria-label="Aperçu du bulletin"] {
+    position: absolute !important;
+    inset: 0 !important;
+    display: block !important;
+    width: 100% !important;
+    height: auto !important;
+    min-height: 0 !important;
+    overflow: visible !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    background: #fff !important;
+  }
+  body:has(#lumo-academic-preview) [aria-label="Aperçu du bulletin"] > div {
+    width: 100% !important;
+    max-width: none !important;
+    margin: 0 !important;
+    overflow: visible !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    background: #fff !important;
+  }
+  body:has(#lumo-academic-preview) [aria-label="Aperçu du bulletin"] .sticky {
+    display: none !important;
+  }
+  body:has(#lumo-academic-preview) #lumo-academic-preview {
+    position: relative !important;
+    width: 100% !important;
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    color: #111827 !important;
+    background: #fff !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  #lumo-academic-preview table {
+    width: 100% !important;
+    min-width: 0 !important;
+    table-layout: fixed !important;
+    border-collapse: collapse !important;
+  }
+  #lumo-academic-preview th,
+  #lumo-academic-preview td {
+    padding: 7px 5px !important;
+    font-size: 9pt !important;
+    overflow-wrap: anywhere !important;
+  }
+  #lumo-academic-preview tr,
+  #lumo-academic-preview img {
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+  }
+  #lumo-academic-preview a {
+    color: #0e7490 !important;
+    text-decoration: none !important;
+  }
+}
