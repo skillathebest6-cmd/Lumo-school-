@@ -2697,6 +2697,10 @@ const lumoCompleteEnglishCoverage = {
     "Students":"Students",
     "Personal info & detailed profiles":"Personal information & detailed profiles",
     "Date d’émission":"Issue date",
+    "Système scolaire":"Academic system",
+    "Système scolaire / Academic system":"Academic system",
+    "Francophone · Programme français":"French-speaking · French curriculum",
+    "Anglophone · English curriculum":"English-speaking · English curriculum",
     "Service de vérification · MATENGBEH INNOVATION":"Verification service · MATENGBEH INNOVATION"
   }
 };
