@@ -32,11 +32,11 @@ function printHtmlDocument(html) {
 }
 
 const unitTemplates = [
-  { level: 'primary', name: 'École primaire', manager_title: 'Directeur du primaire' },
-  { level: 'college', name: 'Collège', manager_title: 'Directeur général du collège' },
-  { level: 'lycee', name: 'Lycée', manager_title: 'Proviseur du lycée' },
-  { level: 'technical', name: 'Enseignement technique', manager_title: 'Directeur de l’enseignement technique' },
-  { level: 'higher', name: 'Enseignement supérieur', manager_title: 'Recteur de l’enseignement supérieur' },
+  { level: 'primary', name: 'École primaire', manager_title: 'Directeur du primaire', name_en: 'Primary School', manager_title_en: 'Primary School Principal' },
+  { level: 'college', name: 'Collège', manager_title: 'Directeur général du collège', name_en: 'Junior High School', manager_title_en: 'Junior High School Principal' },
+  { level: 'lycee', name: 'Lycée', manager_title: 'Proviseur du lycée', name_en: 'Senior High School', manager_title_en: 'Senior High School Principal' },
+  { level: 'technical', name: 'Enseignement technique', manager_title: 'Directeur de l’enseignement technique', name_en: 'Technical Education', manager_title_en: 'Technical Education Director' },
+  { level: 'higher', name: 'Enseignement supérieur', manager_title: 'Recteur de l’enseignement supérieur', name_en: 'Higher Education', manager_title_en: 'University Rector' },
 ]
 const africanCurrencies = [
   ['DZD','Dinar algérien'],['AOA','Kwanza angolais'],['XOF','Franc CFA BCEAO'],['XAF','Franc CFA BEAC'],['BWP','Pula botswanais'],['BIF','Franc burundais'],['CVE','Escudo cap-verdien'],['KMF','Franc comorien'],['CDF','Franc congolais'],['DJF','Franc djiboutien'],['EGP','Livre égyptienne'],['ERN','Nakfa érythréen'],['SZL','Lilangeni'],['ETB','Birr éthiopien'],['GMD','Dalasi gambien'],['GHS','Cedi ghanéen'],['GNF','Franc guinéen'],['KES','Shilling kényan'],['LSL','Loti lésothan'],['LRD','Dollar libérien'],['LYD','Dinar libyen'],['MGA','Ariary malgache'],['MWK','Kwacha malawien'],['MUR','Roupie mauricienne'],['MAD','Dirham marocain'],['MZN','Metical mozambicain'],['NAD','Dollar namibien'],['NGN','Naira nigérian'],['RWF','Franc rwandais'],['STN','Dobra santoméen'],['SCR','Roupie seychelloise'],['SLE','Leone sierra-léonais'],['SOS','Shilling somalien'],['ZAR','Rand sud-africain'],['SSP','Livre sud-soudanaise'],['SDG','Livre soudanaise'],['TZS','Shilling tanzanien'],['TND','Dinar tunisien'],['UGX','Shilling ougandais'],['ZMW','Kwacha zambien'],['ZWG','Zimbabwe Gold'],['MRU','Ouguiya mauritanienne']
@@ -126,14 +126,14 @@ export default function App() {
   const [units, setUnits] = useState([])
   const [search, setSearch] = useState('')
   const [showSchoolForm, setShowSchoolForm] = useState(false)
-  const [schoolForm, setSchoolForm] = useState({ name: '', slug: '', email: '', phone: '', address: '', levels: ['primary','college','lycee'] })
+  const [schoolForm, setSchoolForm] = useState({ name: '', slug: '', email: '', phone: '', address: '', academic_system: 'francophone', levels: ['primary','college','lycee'] })
   const [licenseDuration, setLicenseDuration] = useState('3')
   const [newCode, setNewCode] = useState('')
   const [authMode, setAuthMode] = useState('login')
   const [showPassword, setShowPassword] = useState(false)
   const [showConfirmPassword, setShowConfirmPassword] = useState(false)
   const [signIn, setSignIn] = useState({ email: '', password: '' })
-  const [signUp, setSignUp] = useState({ fullName: '', email: '', password: '', confirmPassword: '', schoolName: '', licenseCode: '', currency_code: 'GNF' })
+  const [signUp, setSignUp] = useState({ fullName: '', email: '', password: '', confirmPassword: '', schoolName: '', licenseCode: '', currency_code: 'GNF', academic_system: 'francophone' })
   const [schoolWorkspace, setSchoolWorkspace] = useState(null)
   const [schoolWorkspaceLoading, setSchoolWorkspaceLoading] = useState(false)
   const [activationForm, setActivationForm] = useState({ schoolName: '', licenseCode: '' })
@@ -199,7 +199,7 @@ export default function App() {
     setLoading(true); setError('')
     try {
       const [s, l, u, a] = await Promise.all([
-        supabase.from('schools').select('id,name,slug,email,phone,address,status,license_expires_at,created_at').order('created_at', { ascending: false }),
+        supabase.from('schools').select('id,name,slug,email,phone,address,status,license_expires_at,created_at,academic_system').order('created_at', { ascending: false }),
         supabase.from('license_codes').select('id,duration_months,status,school_id,created_at,assigned_at,redeemed_at,expires_at').order('created_at', { ascending: false }).limit(100),
         supabase.from('school_units').select('id,school_id,level,name,manager_title,is_active,created_at').order('created_at', { ascending: false }),
         isFounder ? supabase.from('platform_audit_logs').select('id,actor_user_id,action,entity_type,entity_id,metadata,created_at').order('created_at', { ascending: false }).limit(100) : Promise.resolve({ data: [], error: null }),
@@ -217,9 +217,19 @@ export default function App() {
 
   useEffect(() => {
     if (!isSupabaseConfigured) { setBooting(false); return }
-    supabase.auth.getSession().then(({ data, error: e }) => {
-      if (e) setError(e.message)
-      setSession(data.session); setBooting(false)
+    supabase.auth.getSession().then(async ({ data, error: e }) => {
+      if (e) {
+        setError(e.message || 'Votre session a expiré. Reconnectez-vous.');
+        await supabase.auth.signOut({ scope: 'local' }).catch(() => {})
+        setSession(null)
+      } else setSession(data?.session || null)
+      setBooting(false)
+    }).catch(async (err) => {
+      console.error('LUMO session restore failed:', err)
+      await supabase.auth.signOut({ scope: 'local' }).catch(() => {})
+      setSession(null)
+      setError('Impossible de restaurer votre session. Reconnectez-vous pour continuer.')
+      setBooting(false)
     })
     const { data: listener } = supabase.auth.onAuthStateChange((_event, next) => setSession(next))
     return () => listener.subscription.unsubscribe()
@@ -235,7 +245,7 @@ export default function App() {
       if(!active)return
       if(joinError){setError(joinError.message);redeemingInviteRef.current=false}
       else{
-        const {data:membership,error:membershipError}=await supabase.from('school_memberships').select('role,class_label,schools(id,name,license_expires_at,status,currency_code,logo_path,stamp_path)').eq('user_id',session.user.id).eq('is_active',true).limit(1).maybeSingle()
+        const {data:membership,error:membershipError}=await supabase.from('school_memberships').select('role,class_label,schools(id,name,license_expires_at,status,currency_code,logo_path,stamp_path,academic_system)').eq('user_id',session.user.id).eq('is_active',true).limit(1).maybeSingle()
         if(membershipError){setError(membershipError.message);redeemingInviteRef.current=false;return}
         setSchoolWorkspace(membership||null);setPendingJoinCode('');window.localStorage.removeItem('lumo_pending_invite');setNotice('Votre compte est associé à votre établissement avec le rôle prévu par votre code.');redeemingInviteRef.current=false
       }
@@ -255,8 +265,14 @@ export default function App() {
       .maybeSingle()
       .then(({ data, error: e }) => {
         if (!alive) return
-        if (e) setError(e.message)
-        setSchoolWorkspace(data || null)
+        if (e) { setError(e.message || 'Impossible de charger votre établissement.'); setSchoolWorkspace(null) }
+        else { setError(''); setSchoolWorkspace(data || null) }
+        setSchoolWorkspaceLoading(false)
+      }).catch((err) => {
+        if (!alive) return
+        console.error('LUMO school workspace load failed:', err)
+        setError(err?.message === 'Load failed' ? 'Connexion au serveur interrompue. Vérifiez votre connexion puis réessayez.' : (err?.message || 'Impossible de charger votre établissement.'))
+        setSchoolWorkspace(null)
         setSchoolWorkspaceLoading(false)
       })
     return () => { alive = false }
@@ -313,7 +329,8 @@ export default function App() {
         const { data: schoolId, error: redeemError } = await supabase.rpc('redeem_license', {
           p_code: signUp.licenseCode.trim(),
           p_school_name: signUp.schoolName.trim(),
-          p_slug: slug
+          p_slug: slug,
+          p_academic_system: signUp.academic_system
         })
         if (redeemError) throw redeemError
         if (schoolId) {
@@ -325,7 +342,7 @@ export default function App() {
         setSchoolWorkspace(membership || null)
         setNotice('Félicitations ! Votre école « ' + signUp.schoolName.trim() + ' » est créée et activée. Votre espace scolaire est prêt.')
       }
-      setSignUp({ fullName: '', email: '', password: '', confirmPassword: '', schoolName: '', licenseCode: '', currency_code: 'GNF' })
+      setSignUp({ fullName: '', email: '', password: '', confirmPassword: '', schoolName: '', licenseCode: '', currency_code: 'GNF', academic_system: 'francophone' })
     } catch (e2) {
       setError(e2.message || 'Impossible de créer et activer l’établissement.')
     } finally { setLoading(false) }
@@ -393,17 +410,17 @@ export default function App() {
       const { data, error: insertError } = await supabase.from('schools').insert({
         name: schoolForm.name.trim(), slug, email: schoolForm.email.trim() || null,
         phone: schoolForm.phone.trim() || null, address: schoolForm.address.trim() || null,
-        status: 'pending'
+        status: 'pending', academic_system: schoolForm.academic_system
       }).select('id').single()
       if (insertError) throw insertError
-      const selected = unitTemplates.filter(u => schoolForm.levels.includes(u.level)).map(u => ({ ...u, school_id: data.id }))
+      const selected = unitTemplates.filter(u => schoolForm.levels.includes(u.level)).map(u => ({ ...u, name: schoolForm.academic_system === 'anglophone' ? u.name_en : u.name, manager_title: schoolForm.academic_system === 'anglophone' ? u.manager_title_en : u.manager_title, school_id: data.id }))
       if (selected.length) {
         const { error: unitError } = await supabase.from('school_units').insert(selected)
         if (unitError) throw unitError
       }
       setNotice('Établissement créé. Les unités choisies sont prêtes à recevoir leurs responsables.')
       setShowSchoolForm(false)
-      setSchoolForm({ name: '', slug: '', email: '', phone: '', address: '', levels: ['primary','college','lycee'] })
+      setSchoolForm({ name: '', slug: '', email: '', phone: '', address: '', academic_system: 'francophone', levels: ['primary','college','lycee'] })
       await loadData()
     } catch (e2) { setError(e2.message || 'Création impossible.') }
     finally { setLoading(false) }
@@ -480,6 +497,7 @@ export default function App() {
         </form> : <form onSubmit={handleSignUp} className="mt-5 space-y-3 auth-form">
           <Field label="Nom complet du responsable"><div className="auth-input-wrap"><UserRound size={17}/><input required minLength={2} autoComplete="name" value={signUp.fullName} onChange={e=>setSignUp({...signUp,fullName:e.target.value})} className="auth-input" placeholder="Votre nom complet"/></div></Field>
           <Field label="Nom de l’établissement"><div className="auth-input-wrap"><School size={17}/><input required minLength={2} value={signUp.schoolName} onChange={e=>setSignUp({...signUp,schoolName:e.target.value})} className="auth-input" placeholder="Nom officiel de votre école"/></div></Field>
+          <Field label="Système scolaire / Academic system"><select required className="field" value={signUp.academic_system} onChange={e=>setSignUp({...signUp,academic_system:e.target.value})}><option value="francophone">Francophone · Programme français</option><option value="anglophone">Anglophone · English curriculum</option></select></Field>
           <Field label="Code de licence fourni par LUMO"><div className="auth-input-wrap"><KeyRound size={17}/><input required value={signUp.licenseCode} onChange={e=>setSignUp({...signUp,licenseCode:e.target.value.toUpperCase()})} className="auth-input uppercase tracking-wider" placeholder="Saisissez votre code"/></div></Field>
           <Field label="Devise principale de l’établissement"><select required className="field" value={signUp.currency_code} onChange={e=>setSignUp({...signUp,currency_code:e.target.value})}>{africanCurrencies.map(([code,label])=><option key={code} value={code}>{label} ({code})</option>)}</select></Field>
           <Field label="Adresse e-mail du responsable"><div className="auth-input-wrap"><Mail size={17}/><input required type="email" autoComplete="email" value={signUp.email} onChange={e=>setSignUp({...signUp,email:e.target.value})} className="auth-input" placeholder="vous@exemple.com"/></div></Field>
@@ -569,7 +587,7 @@ export default function App() {
         <footer className="mt-8 flex flex-col items-center justify-between gap-2 border-t border-slate-200 pt-5 text-[11px] text-slate-400 sm:flex-row"><span>© 2026 LUMO SCHOOL · {workspaceTitle}</span><span className="flex items-center gap-1"><Globe2 size={13}/> Données synchronisées avec Supabase</span></footer>
       </div>
     </main>
-    {showSchoolForm&&<div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4"><form onSubmit={createSchool} className="max-h-[92vh] w-full max-w-xl overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl"><div className="flex items-center justify-between"><h3 className="text-xl font-black">Nouvel établissement</h3><button type="button" onClick={()=>setShowSchoolForm(false)} className="icon-btn"><X size={18}/></button></div><div className="mt-5 grid gap-4 sm:grid-cols-2"><Field label="Nom de l’établissement"><input required className="field" value={schoolForm.name} onChange={e=>setSchoolForm({...schoolForm,name:e.target.value})}/></Field><Field label="Identifiant (slug)"><input className="field" placeholder="genere-automatiquement" value={schoolForm.slug} onChange={e=>setSchoolForm({...schoolForm,slug:e.target.value})}/></Field><Field label="E-mail"><input type="email" className="field" value={schoolForm.email} onChange={e=>setSchoolForm({...schoolForm,email:e.target.value})}/></Field><Field label="Téléphone"><input className="field" value={schoolForm.phone} onChange={e=>setSchoolForm({...schoolForm,phone:e.target.value})}/></Field><div className="sm:col-span-2"><Field label="Adresse"><input className="field" value={schoolForm.address} onChange={e=>setSchoolForm({...schoolForm,address:e.target.value})}/></Field></div></div><div className="mt-5"><div className="mb-2 text-xs font-bold text-slate-600">Unités à créer</div><div className="grid gap-2 sm:grid-cols-2">{unitTemplates.map(u=><label key={u.level} className="flex items-center gap-2 rounded-lg bg-slate-50 p-3 text-sm"><input type="checkbox" checked={schoolForm.levels.includes(u.level)} onChange={e=>setSchoolForm({...schoolForm,levels:e.target.checked?[...schoolForm.levels,u.level]:schoolForm.levels.filter(x=>x!==u.level)})}/>{u.name}</label>)}</div></div><div className="mt-6 flex justify-end gap-2"><button type="button" className="secondary" onClick={()=>setShowSchoolForm(false)}>Annuler</button><button disabled={loading} className="primary">Créer l’établissement</button></div></form></div>}
+    {showSchoolForm&&<div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4"><form onSubmit={createSchool} className="max-h-[92vh] w-full max-w-xl overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl"><div className="flex items-center justify-between"><h3 className="text-xl font-black">Nouvel établissement</h3><button type="button" onClick={()=>setShowSchoolForm(false)} className="icon-btn"><X size={18}/></button></div><div className="mt-5 grid gap-4 sm:grid-cols-2"><Field label="Nom de l’établissement"><input required className="field" value={schoolForm.name} onChange={e=>setSchoolForm({...schoolForm,name:e.target.value})}/></Field><Field label="Système scolaire"><select required className="field" value={schoolForm.academic_system} onChange={e=>setSchoolForm({...schoolForm,academic_system:e.target.value})}><option value="francophone">Francophone · Programme français</option><option value="anglophone">Anglophone · English curriculum</option></select></Field><Field label="Identifiant (slug)"><input className="field" placeholder="genere-automatiquement" value={schoolForm.slug} onChange={e=>setSchoolForm({...schoolForm,slug:e.target.value})}/></Field><Field label="E-mail"><input type="email" className="field" value={schoolForm.email} onChange={e=>setSchoolForm({...schoolForm,email:e.target.value})}/></Field><Field label="Téléphone"><input className="field" value={schoolForm.phone} onChange={e=>setSchoolForm({...schoolForm,phone:e.target.value})}/></Field><div className="sm:col-span-2"><Field label="Adresse"><input className="field" value={schoolForm.address} onChange={e=>setSchoolForm({...schoolForm,address:e.target.value})}/></Field></div></div><div className="mt-5"><div className="mb-2 text-xs font-bold text-slate-600">Unités à créer</div><div className="grid gap-2 sm:grid-cols-2">{unitTemplates.map(u=><label key={u.level} className="flex items-center gap-2 rounded-lg bg-slate-50 p-3 text-sm"><input type="checkbox" checked={schoolForm.levels.includes(u.level)} onChange={e=>setSchoolForm({...schoolForm,levels:e.target.checked?[...schoolForm.levels,u.level]:schoolForm.levels.filter(x=>x!==u.level)})}/>{schoolForm.academic_system==='anglophone'?u.name_en:u.name}</label>)}</div></div><div className="mt-6 flex justify-end gap-2"><button type="button" className="secondary" onClick={()=>setShowSchoolForm(false)}>Annuler</button><button disabled={loading} className="primary">Créer l’établissement</button></div></form></div>}
   </div>
 }
 
