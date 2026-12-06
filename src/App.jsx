@@ -554,23 +554,30 @@ function YasmineChat({userRole,schoolName,language='fr'}) {
   const [input,setInput] = useState('')
   const [position,setPosition] = useState(null)
   const dragRef = useRef(null)
+  const suppressClickRef = useRef(false)
   function startAssistantDrag(e) {
     if (e.button !== undefined && e.button !== 0) return
     const rect=e.currentTarget.parentElement.getBoundingClientRect()
-    dragRef.current={pointerId:e.pointerId,startX:e.clientX,startY:e.clientY,x:rect.left,y:rect.top,moved:false}
+    suppressClickRef.current=false
+    dragRef.current={pointerId:e.pointerId,startX:e.clientX,startY:e.clientY,x:rect.left,y:rect.top,width:rect.width,height:rect.height,moved:false}
     e.currentTarget.setPointerCapture?.(e.pointerId)
   }
   function moveAssistantDrag(e) {
     const d=dragRef.current
     if(!d || d.pointerId!==e.pointerId)return
     const dx=e.clientX-d.startX,dy=e.clientY-d.startY
-    if(Math.abs(dx)>4||Math.abs(dy)>4)d.moved=true
+    if(Math.abs(dx)>5||Math.abs(dy)>5)d.moved=true
     if(!d.moved)return
-    const width=190,height=48
-    setPosition({x:Math.max(8,Math.min(window.innerWidth-width,d.x+dx)),y:Math.max(8,Math.min(window.innerHeight-height,d.y+dy))})
+    suppressClickRef.current=true
+    const maxX=Math.max(8,window.innerWidth-d.width-8)
+    const maxY=Math.max(8,window.innerHeight-d.height-8)
+    setPosition({x:Math.max(8,Math.min(maxX,d.x+dx)),y:Math.max(8,Math.min(maxY,d.y+dy))})
   }
   function endAssistantDrag(e) {
-    if(dragRef.current?.pointerId===e.pointerId)dragRef.current=null
+    if(dragRef.current?.pointerId===e.pointerId){
+      suppressClickRef.current=dragRef.current.moved
+      dragRef.current=null
+    }
   }
   const [sending,setSending] = useState(false)
   const [messages,setMessages] = useState([{role:'assistant',content:'Bonjour ! Je suis Yasmine Kaba, votre assistante IA LUMO SCHOOL. Comment puis-je vous aider aujourd’hui ?'}])
@@ -594,7 +601,7 @@ function YasmineChat({userRole,schoolName,language='fr'}) {
       </div>
       <form onSubmit={sendMessage} className="flex items-end gap-2 border-t border-slate-100 bg-white p-3"><textarea rows="1" maxLength="2000" value={input} onChange={e=>setInput(e.target.value)} placeholder="Écrivez à Yasmine…" className="max-h-24 min-h-11 flex-1 resize-y rounded-xl border border-slate-200 px-3 py-3 text-sm outline-none focus:border-cyan-500"/><button disabled={sending||!input.trim()} className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-cyan-600 text-white disabled:opacity-40" aria-label="Envoyer"><Send size={17}/></button></form>
     </section>}
-    <button onPointerDown={startAssistantDrag} onPointerMove={moveAssistantDrag} onPointerUp={endAssistantDrag} onPointerCancel={endAssistantDrag} onClick={()=>{if(dragRef.current?.moved)return;setOpen(!open)}} style={{touchAction:'none',cursor:'grab'}} aria-label="Déplacer ou ouvrir Yasmine Kaba" title="Maintenez et glissez pour déplacer l’assistante" className="ml-auto flex items-center gap-1.5 rounded-full bg-[#10213d] px-2 py-1.5 text-[11px] font-bold text-white shadow-lg ring-2 ring-cyan-100 transition hover:bg-cyan-800 active:cursor-grabbing"><span className="grid h-5 w-5 place-items-center rounded-full bg-cyan-300 text-slate-950"><Sparkles size={12}/></span>{open?'Fermer':'Yasmine Kaba'}</button>
+    <button onPointerDown={startAssistantDrag} onPointerMove={moveAssistantDrag} onPointerUp={endAssistantDrag} onPointerCancel={endAssistantDrag} onClick={()=>{if(suppressClickRef.current){suppressClickRef.current=false;return}setOpen(!open)}} style={{touchAction:'none',cursor:'grab'}} aria-label="Déplacer ou ouvrir Yasmine Kaba" title="Maintenez et glissez pour déplacer l’assistante" className="ml-auto flex items-center gap-1.5 rounded-full bg-[#10213d] px-2 py-1.5 text-[11px] font-bold text-white shadow-lg ring-2 ring-cyan-100 transition hover:bg-cyan-800 active:cursor-grabbing"><span className="grid h-5 w-5 place-items-center rounded-full bg-cyan-300 text-slate-950"><Sparkles size={12}/></span>{open?'Fermer':'Yasmine Kaba'}</button>
   </div>
 }
 
