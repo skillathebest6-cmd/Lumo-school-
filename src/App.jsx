@@ -136,6 +136,7 @@ export default function App() {
   const [signUp, setSignUp] = useState({ fullName: '', email: '', password: '', confirmPassword: '', schoolName: '', licenseCode: '', currency_code: 'GNF', academic_system: 'francophone' })
   const [schoolWorkspace, setSchoolWorkspace] = useState(null)
   const [schoolWorkspaceLoading, setSchoolWorkspaceLoading] = useState(false)
+  const [workspaceLoadError, setWorkspaceLoadError] = useState('')
   const [activationForm, setActivationForm] = useState({ schoolName: '', licenseCode: '' })
   const [joinForm,setJoinForm] = useState({email:'',password:'',confirmPassword:'',accessCode:''})
   const [pendingJoinCode,setPendingJoinCode] = useState(()=>typeof window!=='undefined'?(window.localStorage.getItem('lumo_pending_invite')||''):'')
@@ -257,6 +258,7 @@ export default function App() {
     if (!session || isPlatformAdmin) { setSchoolWorkspace(null); return }
     let alive = true
     setSchoolWorkspaceLoading(true)
+    setWorkspaceLoadError('')
     supabase.from('school_memberships')
       .select('role,class_label,schools(id,name,license_expires_at,status,currency_code,logo_path,stamp_path)')
       .eq('user_id', session.user.id)
@@ -265,13 +267,15 @@ export default function App() {
       .maybeSingle()
       .then(({ data, error: e }) => {
         if (!alive) return
-        if (e) { setError(e.message || 'Impossible de charger votre établissement.'); setSchoolWorkspace(null) }
-        else { setError(''); setSchoolWorkspace(data || null) }
+        if (e) { const message=e.message || 'Impossible de charger votre établissement.'; setError(message); setWorkspaceLoadError(message); setSchoolWorkspace(null) }
+        else { setError(''); setWorkspaceLoadError(''); setSchoolWorkspace(data || null) }
         setSchoolWorkspaceLoading(false)
       }).catch((err) => {
         if (!alive) return
         console.error('LUMO school workspace load failed:', err)
-        setError(err?.message === 'Load failed' ? 'Connexion au serveur interrompue. Vérifiez votre connexion puis réessayez.' : (err?.message || 'Impossible de charger votre établissement.'))
+        const message=err?.message === 'Load failed' ? 'Connexion au serveur interrompue. Vérifiez votre connexion puis réessayez.' : (err?.message || 'Impossible de charger votre établissement.')
+        setError(message)
+        setWorkspaceLoadError(message)
         setSchoolWorkspace(null)
         setSchoolWorkspaceLoading(false)
       })
@@ -401,7 +405,7 @@ export default function App() {
     finally { setLoading(false) }
   }
 
-  async function handleSignOut() { await supabase.auth.signOut(); setSchools([]); setLicenses([]); setUnits([]); setAuditLogs([]); setPlatformAdmins([]) }
+  async function handleSignOut() { await supabase.auth.signOut({scope:'local'}).catch(()=>{}); setSession(null); setSchoolWorkspace(null); setSchools([]); setLicenses([]); setUnits([]); setAuditLogs([]); setPlatformAdmins([]) }
 
   async function createSchool(e) {
     e.preventDefault(); setError(''); setNotice(''); setLoading(true)
@@ -522,7 +526,7 @@ export default function App() {
     if (schoolWorkspace?.schools) return <SchoolAdminWorkspace workspace={schoolWorkspace} userEmail={userEmail} onSignOut={handleSignOut} language={lang} onLanguageChange={setLang}/>
     return <Centered><Panel>
       <Logo/>
-      {schoolWorkspaceLoading ? <div className="py-10 text-center text-sm text-slate-500">Chargement de votre espace scolaire…</div> : <>
+      {schoolWorkspaceLoading ? <div className="py-10 text-center text-sm text-slate-500">Chargement de votre espace scolaire…</div> : workspaceLoadError ? <div className="mt-7 rounded-2xl border border-rose-100 bg-rose-50 p-5 text-left"><div className="flex items-center gap-2 font-bold text-rose-800"><AlertCircle size={19}/> Connexion interrompue</div><p className="mt-2 text-sm text-rose-700">{workspaceLoadError}</p><button onClick={()=>window.location.reload()} className="primary mt-4 w-full">Réessayer</button></div> : <>
         <div className="mt-7 flex h-14 w-14 items-center justify-center rounded-2xl bg-amber-50 text-amber-600"><ShieldCheck size={28}/></div>
         <h1 className="mt-5 text-2xl font-black">Aucun établissement associé</h1>
         <p className="mt-2 text-sm text-slate-500">Le compte <strong>{userEmail}</strong> n’est pas encore associé à une école active. Tu peux terminer l’activation ici avec le code reçu du Fondateur.</p>
