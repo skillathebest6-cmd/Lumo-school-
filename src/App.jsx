@@ -19,7 +19,7 @@ const date = v => v ? new Intl.DateTimeFormat('fr-FR', { dateStyle: 'medium' }).
 const assessmentTypeOptions = system => system === 'anglophone'
   ? [{value:'monthly_quiz',label:'Monthly Quiz'},{value:'term_test',label:'Term Test'},{value:'term_exam',label:'Term Examination'}]
   : [{value:'monthly_evaluation',label:'Évaluation mensuelle'},{value:'quarterly_composition',label:'Composition trimestrielle'}]
-const isGradeAboveTwelve = (label,system) => system==='anglophone' && /^grade\s*(?:1[3-9]|[2-9]\d)\b/i.test(String(label||'').trim())
+const isGradeAboveTwelve = (label,system) => { const match=String(label||'').trim().match(/^grade\s*(\d+)/i); return system==='anglophone' && !!match && Number(match[1])>12 }
 const assessmentTypeLabel = (type,system='francophone') => ({
   monthly_evaluation:'Évaluation mensuelle',quarterly_composition:'Composition trimestrielle',
   monthly_quiz:'Monthly Quiz',term_test:'Term Test',term_exam:'Term Examination',legacy:'Évaluation antérieure'
@@ -1360,6 +1360,7 @@ function SchoolAdminWorkspace({workspace,userEmail,onSignOut,language='fr',onLan
   async function createSchoolInvitation(e) {
     e.preventDefault();setError('');setNotice('');setGeneratedInvitation(null)
     const role=invitationForm.role
+    if((role==='teacher'||role==='chef_de_classe')&&isGradeAboveTwelve(invitationForm.class_label,academicSystem)){setError('Le système anglophone s’arrête à Grade 12. Cette affectation dépasse le niveau autorisé.');return}
     if(role==='teacher'&&(!invitationForm.target_name.trim()||!/^\S+@\S+\.\S+$/.test(invitationForm.target_email.trim())||!invitationForm.class_label.trim()||!invitationForm.subject_label.trim())){setError('Pour inscrire un enseignant, renseigne son nom complet, son e-mail professionnel, sa classe et sa matière.');return}
     if(role==='chef_de_classe'&&!invitationForm.class_label.trim()){setError('Pour un chef de classe, précise la classe à gérer.');return}
     if((role==='director'||role==='deputy_director')&&!invitationForm.unit_id){setError('Sélectionne l’unité que le directeur va superviser.');return}
@@ -1398,6 +1399,7 @@ function SchoolAdminWorkspace({workspace,userEmail,onSignOut,language='fr',onLan
     e.preventDefault(); setError(''); setNotice('')
     const label=tuitionForm.class_label.trim(), amount=Number(tuitionForm.amount)
     if(!label || !Number.isFinite(amount) || amount<=0){setError('Indiquez une classe et un montant de scolarité supérieur à zéro.');return}
+    if(isGradeAboveTwelve(label,academicSystem)){setError('Le système anglophone s’arrête à Grade 12. Grade 13 et les niveaux supérieurs ne sont pas autorisés.');return}
     setSaving(true)
     try {
       const {error:saveError}=await supabase.from('school_class_tuitions').upsert({school_id:schoolId,class_label:label,amount,currency_code:currencyCode,academic_year:tuitionForm.academic_year.trim()||'2026-2027',updated_at:new Date().toISOString()},{onConflict:'school_id,class_label,academic_year'})
