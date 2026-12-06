@@ -2695,8 +2695,7 @@ const lumoCompleteEnglishCoverage = {
     "Priority tasks":"Priority tasks",
     "STUDENT MANAGEMENT":"STUDENT MANAGEMENT",
     "Students":"Students",
-    "Personal info & detailed profiles":"Personal information & detailed profiles"
-
+    "Personal info & detailed profiles":"Personal information & detailed profiles",
     "Date d’émission":"Issue date",
     "Service de vérification · MATENGBEH INNOVATION":"Verification service · MATENGBEH INNOVATION"
   }
