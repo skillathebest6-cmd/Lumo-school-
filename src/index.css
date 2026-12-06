@@ -278,3 +278,81 @@ input,select,textarea{scroll-margin-top:90px}
     text-decoration: none !important;
   }
 }
+
+
+/* Global mobile table and action layout guard — applies to every LUMO workspace */
+@media(max-width:767px){
+  #root .overflow-x-auto,
+  #root [class*="overflow-x-auto"]{
+    display:block;
+    width:100%;
+    max-width:100%;
+    overflow-x:auto!important;
+    overflow-y:hidden;
+    -webkit-overflow-scrolling:touch;
+    overscroll-behavior-x:contain;
+  }
+  #root table{
+    width:max-content!important;
+    min-width:680px!important;
+    max-width:none!important;
+    table-layout:auto!important;
+  }
+  #root th,#root td{
+    min-width:88px;
+    max-width:260px;
+    padding:11px 12px!important;
+    white-space:normal!important;
+    word-break:normal!important;
+    overflow-wrap:break-word!important;
+    hyphens:none!important;
+    vertical-align:middle;
+    line-height:1.45;
+  }
+  #root th:last-child,#root td:last-child{
+    min-width:112px;
+  }
+  #root th{
+    font-size:11px!important;
+    letter-spacing:.04em;
+  }
+  #root td button,#root td a{
+    display:inline-flex;
+    width:auto;
+    min-width:max-content;
+    max-width:100%;
+    white-space:nowrap!important;
+    word-break:normal!important;
+    overflow-wrap:normal!important;
+    align-items:center;
+    justify-content:center;
+    padding:9px 12px;
+  }
+  #root .panel,#root .lumo-panel,#root section{
+    min-width:0;
+    max-width:100%;
+  }
+  #root [class*="grid-cols-"]{
+    grid-template-columns:minmax(0,1fr)!important;
+  }
+  #root input,#root select,#root textarea{
+    min-width:0;
+    max-width:100%;
+  }
+  #root button,#root a{
+    overflow-wrap:normal;
+    word-break:normal;
+  }
+}
+@media(min-width:768px){
+  #root .overflow-x-auto{
+    max-width:100%;
+    overflow-x:auto;
+    -webkit-overflow-scrolling:touch;
+  }
+  #root th,#root td{
+    word-break:normal;
+    overflow-wrap:break-word;
+    hyphens:none;
+  }
+}
