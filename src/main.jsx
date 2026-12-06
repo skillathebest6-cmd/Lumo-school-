@@ -49,7 +49,23 @@ if (rootElement) {
 }
 
 if ('serviceWorker' in navigator) {
-  window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/sw.js').catch(error => console.warn('LUMO SCHOOL offline support unavailable:', error))
+  window.addEventListener('load', async () => {
+    try {
+      const registration = await navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' })
+      // Check for a new app version whenever the installed app is opened or resumed.
+      await registration.update().catch(() => {})
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') registration.update().catch(() => {})
+      })
+      window.addEventListener('focus', () => registration.update().catch(() => {}))
+      // When a new worker takes control, reload once so the new interface is displayed.
+      navigator.serviceWorker.addEventListener('controllerchange', () => {
+        if (window.__lumoSwReloading) return
+        window.__lumoSwReloading = true
+        window.location.reload()
+      })
+    } catch (error) {
+      console.warn('LUMO SCHOOL update support unavailable:', error)
+    }
   }, { once: true })
 }
