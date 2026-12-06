@@ -20,7 +20,7 @@ export default function LumoLearningHub({ school, students = [], homework = [], 
   const [busy,setBusy]=useState(false)
   const [error,setError]=useState('')
   const [notice,setNotice]=useState('')
-  const studyStorageKey='lumo-study-'+school.id+'-'+(students[0]?.id||'student')
+  const studyStorageKey='lumo-study-'+school.id+'-'+(currentStudent?.id||'student')
   const readStudyData=()=>{try{return JSON.parse(window.localStorage.getItem(studyStorageKey)||'{}')}catch{return {}}}
   const [studyTasks,setStudyTasks]=useState(()=>readStudyData().tasks||[])
   const [studyNote,setStudyNote]=useState(()=>readStudyData().note||'')
