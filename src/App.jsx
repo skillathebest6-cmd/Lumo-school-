@@ -1,3 +1,9 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { supabase, isSupabaseConfigured } from './lib/supabase'
+import { translateLumoText } from './i18n'
+import LumoLearningHub, { LumoExerciseBuilder, LumoLibraryManager } from './LumoLearningHub'
+import { LayoutDashboard, School, KeyRound, Users, LogOut, Plus, RefreshCw, Search, Copy, CheckCircle2, AlertCircle, Menu, X, GraduationCap, ShieldCheck, Clock3, Globe2, Eye, EyeOff, ArrowRight, Sparkles, BookOpen, LockKeyhole, Mail, UserRound, Send, Bot, Wallet, Printer, Download, Camera, TrendingUp, CalendarCheck, BookMarked, ImagePlus, Video, VideoOff, Mic, MicOff, PhoneOff, PhoneCall, CalendarDays, ArrowLeft, FileText } from 'lucide-react'
+
 function printHtmlDocument(html) {
   const frame = document.createElement('iframe')
   frame.setAttribute('title', 'Document à imprimer')
@@ -24,12 +30,6 @@ function printHtmlDocument(html) {
   doc.close()
   return true
 }
-
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { supabase, isSupabaseConfigured } from './lib/supabase'
-import { translateLumoText } from './i18n'
-import LumoLearningHub, { LumoExerciseBuilder, LumoLibraryManager } from './LumoLearningHub'
-import { LayoutDashboard, School, KeyRound, Users, LogOut, Plus, RefreshCw, Search, Copy, CheckCircle2, AlertCircle, Menu, X, GraduationCap, ShieldCheck, Clock3, Globe2, Eye, EyeOff, ArrowRight, Sparkles, BookOpen, LockKeyhole, Mail, UserRound, Send, Bot, Wallet, Printer, Download, Camera, TrendingUp, CalendarCheck, BookMarked, ImagePlus, Video, VideoOff, Mic, MicOff, PhoneOff, PhoneCall, CalendarDays, ArrowLeft, FileText } from 'lucide-react'
 
 const unitTemplates = [
   { level: 'primary', name: 'École primaire', manager_title: 'Directeur du primaire' },
