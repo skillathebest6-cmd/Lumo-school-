@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { supabase } from './lib/supabase'
-import { BookOpen, FileText, Headphones, Video, Search, Download, Clock3, CheckCircle2, Upload, GraduationCap, Library, Brain, ChevronRight, ArrowLeft, Send, Award, Plus } from 'lucide-react'
+import { BookOpen, FileText, Headphones, Video, Search, Download, Clock3, CheckCircle2, Upload, GraduationCap, Library, Brain, ChevronRight, ArrowLeft, Send, Award, Plus, Timer, Target, NotebookPen, ListChecks, Play, Pause, RotateCcw } from 'lucide-react'
 
 const kindLabel = { course:'Cours', worksheet:'Fiche / exercice', book:'Livre', novel:'Roman', video:'Vidéo', audio:'Audio', reference:'Référence' }
 const kindIcon = { course:BookOpen, worksheet:FileText, book:BookOpen, novel:Library, video:Video, audio:Headphones, reference:GraduationCap }
@@ -20,6 +20,47 @@ export default function LumoLearningHub({ school, students = [], homework = [], 
   const [busy,setBusy]=useState(false)
   const [error,setError]=useState('')
   const [notice,setNotice]=useState('')
+  const studyStorageKey='lumo-study-'+school.id+'-'+(students[0]?.id||'student')
+  const readStudyData=()=>{try{return JSON.parse(window.localStorage.getItem(studyStorageKey)||'{}')}catch{return {}}}
+  const [studyTasks,setStudyTasks]=useState(()=>readStudyData().tasks||[])
+  const [studyNote,setStudyNote]=useState(()=>readStudyData().note||'')
+  const [newStudyTask,setNewStudyTask]=useState('')
+  const [focusSeconds,setFocusSeconds]=useState(25*60)
+  const [focusRunning,setFocusRunning]=useState(false)
+  const [focusMode,setFocusMode]=useState('focus')
+  useEffect(()=>{
+    const data=readStudyData()
+    setStudyTasks(Array.isArray(data.tasks)?data.tasks:[])
+    setStudyNote(typeof data.note==='string'?data.note:'')
+  },[studyStorageKey])
+  useEffect(()=>{
+    if(!focusRunning)return
+    const timer=window.setInterval(()=>setFocusSeconds(value=>{
+      if(value<=1){setFocusRunning(false);return 0}
+      return value-1
+    }),1000)
+    return ()=>window.clearInterval(timer)
+  },[focusRunning])
+  function saveStudyData(tasks=studyTasks,note=studyNote){
+    try{window.localStorage.setItem(studyStorageKey,JSON.stringify({tasks,note,updatedAt:new Date().toISOString()}))}catch{}
+  }
+  function addStudyTask(e){
+    e.preventDefault()
+    const title=newStudyTask.trim()
+    if(!title)return
+    const next=[...studyTasks,{id:Date.now().toString(),title,done:false}]
+    setStudyTasks(next);saveStudyData(next,studyNote);setNewStudyTask('')
+  }
+  function toggleStudyTask(id){
+    const next=studyTasks.map(task=>task.id===id?{...task,done:!task.done}:task)
+    setStudyTasks(next);saveStudyData(next,studyNote)
+  }
+  function deleteStudyTask(id){
+    const next=studyTasks.filter(task=>task.id!==id)
+    setStudyTasks(next);saveStudyData(next,studyNote)
+  }
+  function updateStudyNote(value){setStudyNote(value);saveStudyData(studyTasks,value)}
+  const focusClock=String(Math.floor(focusSeconds/60)).padStart(2,'0')+':'+String(focusSeconds%60).padStart(2,'0')
   const [submissionText,setSubmissionText]=useState({})
   const [submissionFiles,setSubmissionFiles]=useState({})
   const classLabels=useMemo(()=>[...new Set(students.map(s=>s.class_label).filter(Boolean))],[students])
@@ -123,6 +164,7 @@ export default function LumoLearningHub({ school, students = [], homework = [], 
       <button onClick={()=>{setTab('library');setSelectedExercise(null)}} className={'rounded-xl px-4 py-2.5 text-xs font-bold '+(tab==='library'?'bg-violet-700 text-white':'border border-slate-200 bg-white')}>Bibliothèque</button>
       <button onClick={()=>{setTab('homework');setSelectedExercise(null)}} className={'rounded-xl px-4 py-2.5 text-xs font-bold '+(tab==='homework'?'bg-violet-700 text-white':'border border-slate-200 bg-white')}>Devoirs</button>
       <button onClick={()=>{setTab('exercises');setSelectedExercise(null)}} className={'rounded-xl px-4 py-2.5 text-xs font-bold '+(['exercises','exercise'].includes(tab)?'bg-violet-700 text-white':'border border-slate-200 bg-white')}>Exercices interactifs</button>
+      <button onClick={()=>{setTab('study');setSelectedExercise(null)}} className={'rounded-xl px-4 py-2.5 text-xs font-bold '+(tab==='study'?'bg-violet-700 text-white':'border border-slate-200 bg-white')}>Mon organisation</button>
     </div>
     {error&&<div className="rounded-xl bg-rose-50 p-3 text-sm text-rose-700">{error}</div>}
     {notice&&<div className="rounded-xl bg-emerald-50 p-3 text-sm text-emerald-700">{notice}</div>}
@@ -133,6 +175,28 @@ export default function LumoLearningHub({ school, students = [], homework = [], 
     </div>}
     {tab==='homework'&&<div className="space-y-3">{students.length>1&&<label className="block text-xs font-bold text-slate-600">Dossier consulté<select className="field mt-1" value={selectedStudent} onChange={e=>setSelectedStudent(e.target.value)}>{students.map(s=><option key={s.id} value={s.id}>{s.first_name} {s.last_name} · {s.class_label}</option>)}</select></label>}{homework.map(h=>{const sub=submissions.find(s=>s.homework_id===h.id&&s.student_id===currentStudent?.id);return <article key={h.id} className="lumo-panel"><div className="flex flex-wrap items-center justify-between gap-2"><div className="text-[10px] font-bold uppercase tracking-wider text-violet-700">{h.class_label} · {h.subject_label}</div>{sub&&<span className="rounded-full bg-emerald-50 px-3 py-1 text-[10px] font-bold text-emerald-700">{statusText(sub.status)}</span>}</div><h3 className="mt-2 text-lg font-black">{h.title}</h3><p className="mt-1 text-xs text-slate-500">À remettre avant le {h.due_date||'—'}</p>{h.instructions&&<p className="mt-3 whitespace-pre-wrap text-sm leading-6 text-slate-700">{h.instructions}</p>}{h.attachment_path&&<button onClick={async()=>{const {data,error:e}=await supabase.storage.from('lumo-learning-files').createSignedUrl(h.attachment_path,3600);if(e)setError(e.message);else window.open(data.signedUrl,'_blank','noopener,noreferrer')}} className="secondary mt-3"><Download size={14}/> Télécharger le document du professeur</button>}{sub?.teacher_feedback&&<div className="mt-3 rounded-xl bg-cyan-50 p-3 text-sm"><strong>Retour de l’enseignant</strong><p className="mt-1">{sub.teacher_feedback}</p>{sub.score!==null&&<b className="mt-2 block">{sub.score}/{sub.max_score}</b>}</div>}{!isParent&&<div className="mt-4 space-y-2 border-t border-slate-100 pt-4"><label className="block text-xs font-bold text-slate-600">Joindre ton travail (PDF, photo ou document · 20 Mo max)<input type="file" className="field mt-1" accept=".pdf,.doc,.docx,.jpg,.jpeg,.png,.webp" onChange={e=>setSubmissionFiles(v=>({...v,[h.id]:e.target.files?.[0]||null}))}/></label><textarea rows="3" className="field" placeholder="Ou écris ta réponse ici…" value={submissionText[h.id]||''} onChange={e=>setSubmissionText(v=>({...v,[h.id]:e.target.value}))}/><button disabled={busy} onClick={()=>submitHomework(h)} className="primary w-full"><Upload size={14}/> Remettre mon devoir</button></div>}</article>})}{!homework.length&&<div className="lumo-panel py-8 text-center text-sm text-slate-500">Aucun devoir publié pour cette classe pour le moment.</div>}</div>}
     {tab==='exercises'&&<div className="space-y-3">{exercises.map(x=><article key={x.id} className="lumo-panel flex flex-wrap items-center justify-between gap-3"><div><div className="text-[10px] font-bold uppercase tracking-wider text-violet-700">{x.class_label} · {x.subject_label}</div><h3 className="mt-1 font-black">{x.title}</h3><p className="mt-1 text-xs text-slate-500">{x.description}</p></div><button disabled={busy} onClick={()=>openExercise(x)} className="primary">Commencer <ChevronRight size={15}/></button></article>)}{!exercises.length&&<div className="lumo-panel py-8 text-center text-sm text-slate-500">Aucun exercice interactif publié pour cette classe.</div>}</div>}
+    {tab==='study'&&<div className="grid gap-4 lg:grid-cols-2">
+      <section className="lumo-panel">
+        <div className="flex items-center gap-2"><Timer size={19} className="text-violet-700"/><h3 className="font-black">Minuteur de concentration</h3></div>
+        <p className="mt-1 text-xs text-slate-500">Travaille sans distraction, puis prends une courte pause.</p>
+        <div className="my-5 text-center"><div className="text-5xl font-black tabular-nums text-[#101c35]">{focusClock}</div><div className="mt-2 text-xs font-semibold text-slate-500">{focusSeconds===0?'Session terminée':focusMode==='focus'?'Temps de travail':'Temps de pause'}</div></div>
+        <div className="flex flex-wrap justify-center gap-2"><button onClick={()=>{setFocusMode('focus');setFocusSeconds(25*60);setFocusRunning(false)}} className="secondary text-xs">Travail · 25 min</button><button onClick={()=>{setFocusMode('break');setFocusSeconds(5*60);setFocusRunning(false)}} className="secondary text-xs">Pause · 5 min</button></div>
+        <div className="mt-4 flex justify-center gap-2"><button onClick={()=>setFocusRunning(v=>!v)} disabled={focusSeconds===0} className="primary">{focusRunning?<Pause size={15}/>:<Play size={15}/>} {focusRunning?'Pause':'Démarrer'}</button><button onClick={()=>{setFocusRunning(false);setFocusSeconds(focusMode==='focus'?25*60:5*60)}} className="secondary"><RotateCcw size={15}/> Réinitialiser</button></div>
+      </section>
+      <section className="lumo-panel">
+        <div className="flex items-center gap-2"><ListChecks size={19} className="text-violet-700"/><h3 className="font-black">Mon plan de révision</h3></div>
+        <p className="mt-1 text-xs text-slate-500">Ajoute les matières et les tâches que tu veux terminer.</p>
+        <form onSubmit={addStudyTask} className="mt-4 flex gap-2"><input className="field min-w-0 flex-1" value={newStudyTask} onChange={e=>setNewStudyTask(e.target.value)} placeholder="Ex. Réviser les équations"/><button className="primary shrink-0" disabled={!newStudyTask.trim()}><Plus size={15}/> Ajouter</button></form>
+        <div className="mt-4 space-y-2">{studyTasks.map(task=><div key={task.id} className="flex items-center gap-2 rounded-xl bg-slate-50 p-3"><input type="checkbox" checked={task.done} onChange={()=>toggleStudyTask(task.id)} className="h-4 w-4"/><span className={'min-w-0 flex-1 text-sm '+(task.done?'text-slate-400 line-through':'text-slate-700')}>{task.title}</span><button onClick={()=>deleteStudyTask(task.id)} className="px-2 text-xs font-bold text-rose-600">Retirer</button></div>)}{!studyTasks.length&&<p className="rounded-xl bg-slate-50 p-4 text-center text-xs text-slate-500">Ton planning est vide. Ajoute ta première tâche de révision.</p>}</div>
+        <div className="mt-3 text-[11px] font-semibold text-slate-500">{studyTasks.filter(t=>t.done).length} / {studyTasks.length} tâche(s) terminée(s)</div>
+      </section>
+      <section className="lumo-panel lg:col-span-2">
+        <div className="flex items-center gap-2"><NotebookPen size={19} className="text-violet-700"/><h3 className="font-black">Mon carnet de révision</h3></div>
+        <p className="mt-1 text-xs text-slate-500">Note les formules, définitions, idées et points à revoir.</p>
+        <textarea rows="5" className="field mt-3" value={studyNote} onChange={e=>updateStudyNote(e.target.value)} placeholder="Écris tes notes de cours ici…"/>
+        <p className="mt-2 text-[10px] text-slate-400">Tes tâches et tes notes sont enregistrées sur cet appareil et dans ce navigateur. Elles ne sont pas visibles par les enseignants.</p>
+      </section>
+    </div>}
     {tab==='exercise'&&selectedExercise&&<div className="lumo-panel"><button onClick={()=>{setTab('exercises');setResult(null)}} className="secondary mb-4"><ArrowLeft size={14}/> Retour aux exercices</button><div className="text-[10px] font-bold uppercase tracking-wider text-violet-700">{selectedExercise.class_label} · {selectedExercise.subject_label}</div><h3 className="mt-1 text-xl font-black">{selectedExercise.title}</h3><p className="mt-2 text-sm text-slate-600">{selectedExercise.description}</p><div className="mt-5 space-y-4">{questions.map((q,i)=><section key={q.id} className="rounded-xl border border-slate-200 p-4"><div className="flex items-start justify-between gap-3"><h4 className="font-bold">{i+1}. {q.prompt}</h4><span className="shrink-0 text-[10px] text-slate-400">{q.points} pt(s)</span></div>{q.question_type==='single_choice'?<div className="mt-3 space-y-2">{(q.options||[]).map((option,j)=><label key={j} className="flex cursor-pointer items-center gap-2 rounded-lg bg-slate-50 p-3 text-sm"><input type="radio" name={q.id} checked={answers[q.id]===option} onChange={()=>setAnswers(v=>({...v,[q.id]:option}))}/>{option}</label>)}</div>:q.question_type==='true_false'?<div className="mt-3 flex gap-2">{['true','false'].map(v=><button key={v} onClick={()=>setAnswers(a=>({...a,[q.id]:v==='true'}))} className={'rounded-lg px-4 py-2 text-sm font-bold '+(answers[q.id]===(v==='true')?'bg-violet-700 text-white':'bg-slate-100')}>{v==='true'?'Vrai':'Faux'}</button>)}</div>:<input className="field mt-3" value={answers[q.id]||''} onChange={e=>setAnswers(v=>({...v,[q.id]:e.target.value}))} placeholder="Ta réponse"/>}</section>)}</div>{result?<div className="mt-5 rounded-2xl bg-emerald-50 p-4"><div className="flex items-center gap-2 text-emerald-800"><Award size={20}/><strong>Correction terminée</strong></div><div className="mt-2 text-3xl font-black text-emerald-900">{result.score}/{result.max_score}</div><div className="mt-3 space-y-2">{(result.feedback||[]).map((f,i)=><div key={f.question_id} className="rounded-lg bg-white p-3 text-xs"><div className="flex items-center gap-2">{f.correct?<CheckCircle2 size={15} className="text-emerald-600"/>:<Clock3 size={15} className="text-rose-600"/>}<b>{i+1}. {f.prompt}</b></div>{f.explanation&&<p className="mt-1 text-slate-500">{f.explanation}</p>}</div>)}</div></div>:<button disabled={busy||!questions.length||isParent} onClick={submitExercise} className="primary mt-5 w-full"><CheckCircle2 size={15}/> Corriger automatiquement</button>}</div>}
   </section>
 }
