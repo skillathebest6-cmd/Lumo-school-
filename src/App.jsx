@@ -19,7 +19,7 @@ const date = v => v ? new Intl.DateTimeFormat('fr-FR', { dateStyle: 'medium' }).
 const assessmentTypeOptions = system => system === 'anglophone'
   ? [{value:'monthly_quiz',label:'Monthly Quiz'},{value:'term_test',label:'Term Test'},{value:'term_exam',label:'Term Examination'}]
   : [{value:'monthly_evaluation',label:'Évaluation mensuelle'},{value:'quarterly_composition',label:'Composition trimestrielle'}]
-const isGradeAboveTwelve = (label,system) => system==='anglophone' && /^grade\\s*(?:1[3-9]|[2-9]\\d)\\b/i.test(String(label||'').trim())
+const isGradeAboveTwelve = (label,system) => system==='anglophone' && /^grade\s*(?:1[3-9]|[2-9]\d)\b/i.test(String(label||'').trim())
 const assessmentTypeLabel = (type,system='francophone') => ({
   monthly_evaluation:'Évaluation mensuelle',quarterly_composition:'Composition trimestrielle',
   monthly_quiz:'Monthly Quiz',term_test:'Term Test',term_exam:'Term Examination',legacy:'Évaluation antérieure'
