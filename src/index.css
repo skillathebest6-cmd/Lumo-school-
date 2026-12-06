@@ -273,3 +273,35 @@ input,select,textarea{scroll-margin-top:90px}
     font-size:16px!important;
   }
 }
+
+
+/* Mobile data tables: preserve readable column widths and scroll horizontally */
+@media(max-width:767px){
+  .lumo-workspace .overflow-x-auto{
+    display:block;
+    width:100%;
+    max-width:100%;
+    overflow-x:auto!important;
+    overflow-y:hidden;
+    -webkit-overflow-scrolling:touch;
+    overscroll-behavior-x:contain;
+  }
+  .lumo-workspace .overflow-x-auto>table{
+    width:max-content!important;
+    min-width:680px!important;
+    max-width:none!important;
+    table-layout:auto;
+  }
+  .lumo-workspace .overflow-x-auto>table th,
+  .lumo-workspace .overflow-x-auto>table td{
+    white-space:nowrap!important;
+    word-break:normal!important;
+    overflow-wrap:normal!important;
+    hyphens:none!important;
+    vertical-align:middle;
+  }
+  .lumo-workspace .overflow-x-auto>table th:first-child,
+  .lumo-workspace .overflow-x-auto>table td:first-child{
+    min-width:190px;
+  }
+}
