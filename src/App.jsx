@@ -1624,6 +1624,7 @@ function SchoolAdminWorkspace({workspace,userEmail,onSignOut,language='fr',onLan
             const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
             const w=window.open('','_blank','width=900,height=1000')
             if(!w){setError('Autorisez les fenêtres contextuelles pour générer le document.');return}
+            w.document.open();w.document.write('<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Préparation du bulletin</title><body style="margin:0;min-height:100vh;display:grid;place-items:center;background:#f1f5f9;font-family:Arial,sans-serif;color:#17243b"><main style="max-width:440px;margin:24px;padding:32px;border-radius:20px;background:white;text-align:center;box-shadow:0 12px 40px #17243b18"><div style="font-size:30px;margin-bottom:12px">📘</div><h2>Préparation du document…</h2><p style="color:#64748b;line-height:1.6">LUMO SCHOOL prépare le bulletin et vérifie son enregistrement. Veuillez patienter quelques instants.</p><div style="margin:22px auto;width:30px;height:30px;border:3px solid #dbeafe;border-top-color:#0891b2;border-radius:50%;animation:spin 1s linear infinite"></div></main><style>@keyframes spin{to{transform:rotate(360deg)}}</style></body></html>');w.document.close()
             const ref='LUMO-'+(kind==='certificate'?'CERT':'BUL')+'-'+new Date().getFullYear()+'-'+student.id.slice(0,6).toUpperCase()+'-'+Date.now().toString(36).toUpperCase()
             let stored
             try{
@@ -1632,7 +1633,7 @@ function SchoolAdminWorkspace({workspace,userEmail,onSignOut,language='fr',onLan
               if(saveError)throw saveError
               stored=data
               setAcademicDocuments(rows=>[stored,...rows])
-            }catch(err){w.close();setError(err.message||'Impossible d’archiver le document.');return}
+            }catch(err){const message=esc(err?.message||'Impossible d’archiver le document.');w.document.open();w.document.write('<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><body style="margin:0;min-height:100vh;display:grid;place-items:center;background:#f1f5f9;font-family:Arial,sans-serif;color:#17243b"><main style="max-width:520px;margin:24px;padding:28px;border-radius:20px;background:white;box-shadow:0 12px 40px #17243b18"><h2>Le bulletin n’a pas pu être généré</h2><p style="color:#64748b;line-height:1.6">'+message+'</p><button onclick="window.close()" style="padding:12px 18px;border:0;border-radius:10px;background:#10213d;color:white;font-weight:bold">Fermer</button></main></body></html>');w.document.close();setError(err.message||'Impossible d’archiver le document.');return}
             const verifyUrl=window.location.origin+'/verify-academic/'+stored.verification_token
             const qrMarkup='<img alt="QR code de vérification" width="96" height="96" src="https://api.qrserver.com/v1/create-qr-code/?size=96x96&data='+encodeURIComponent(verifyUrl)+'">'
             const logo=branding.logoUrl?'<img src="'+esc(branding.logoUrl)+'" style="max-width:100px;max-height:78px;object-fit:contain">':''
