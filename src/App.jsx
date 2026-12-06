@@ -181,7 +181,7 @@ export default function App() {
     setLoading(true); setError('')
     try {
       const [s, l, u, a] = await Promise.all([
-        supabase.from('schools').select('id,name,slug,email,phone,address,status,license_expires_at,created_at').order('created_at', { ascending: false }),
+        supabase.from('schools').select('id,name,slug,email,phone,address,status,academic_system,license_expires_at,created_at').order('created_at', { ascending: false }),
         supabase.from('license_codes').select('id,duration_months,status,school_id,created_at,assigned_at,redeemed_at,expires_at').order('created_at', { ascending: false }).limit(100),
         supabase.from('school_units').select('id,school_id,level,name,manager_title,is_active,created_at').order('created_at', { ascending: false }),
         isFounder ? supabase.from('platform_audit_logs').select('id,actor_user_id,action,entity_type,entity_id,metadata,created_at').order('created_at', { ascending: false }).limit(100) : Promise.resolve({ data: [], error: null }),
@@ -217,7 +217,7 @@ export default function App() {
       if(!active)return
       if(joinError){setError(joinError.message);redeemingInviteRef.current=false}
       else{
-        const {data:membership,error:membershipError}=await supabase.from('school_memberships').select('role,class_label,schools(id,name,license_expires_at,status,currency_code,logo_path,stamp_path)').eq('user_id',session.user.id).eq('is_active',true).limit(1).maybeSingle()
+        const {data:membership,error:membershipError}=await supabase.from('school_memberships').select('role,class_label,schools(id,name,license_expires_at,status,academic_system,currency_code,logo_path,stamp_path)').eq('user_id',session.user.id).eq('is_active',true).limit(1).maybeSingle()
         if(membershipError){setError(membershipError.message);redeemingInviteRef.current=false;return}
         setSchoolWorkspace(membership||null);setPendingJoinCode('');window.localStorage.removeItem('lumo_pending_invite');setNotice('Votre compte est associé à votre établissement avec le rôle prévu par votre code.');redeemingInviteRef.current=false
       }
@@ -230,7 +230,7 @@ export default function App() {
     let alive = true
     setSchoolWorkspaceLoading(true)
     supabase.from('school_memberships')
-      .select('role,class_label,schools(id,name,license_expires_at,status,currency_code,logo_path,stamp_path)')
+      .select('role,class_label,schools(id,name,license_expires_at,status,academic_system,currency_code,logo_path,stamp_path)')
       .eq('user_id', session.user.id)
       .eq('is_active', true)
       .limit(1)
@@ -298,14 +298,15 @@ export default function App() {
         const { data: schoolId, error: redeemError } = await supabase.rpc('redeem_license', {
           p_code: signUp.licenseCode.trim(),
           p_school_name: signUp.schoolName.trim(),
-          p_slug: slug
+          p_slug: slug,
+          p_academic_system: signUp.academic_system || 'francophone'
         })
         if (redeemError) throw redeemError
         if (schoolId) {
-          const { error: currencyError } = await supabase.from('schools').update({ currency_code: signUp.currency_code, academic_system: signUp.academic_system }).eq('id', schoolId)
+          const { error: currencyError } = await supabase.from('schools').update({ currency_code: signUp.currency_code }).eq('id', schoolId)
           if (currencyError) throw currencyError
         }
-        const { data: membership, error: membershipError } = await supabase.from('school_memberships').select('role,class_label,schools(id,name,license_expires_at,status,currency_code,logo_path,stamp_path)').eq('user_id', data.session.user.id).eq('is_active', true).limit(1).maybeSingle()
+        const { data: membership, error: membershipError } = await supabase.from('school_memberships').select('role,class_label,schools(id,name,license_expires_at,status,academic_system,currency_code,logo_path,stamp_path)').eq('user_id', data.session.user.id).eq('is_active', true).limit(1).maybeSingle()
         if (membershipError) throw membershipError
         setSchoolWorkspace(membership || null)
         setNotice('Félicitations ! Votre école « ' + signUp.schoolName.trim() + ' » est créée et activée. Votre espace scolaire est prêt.')
@@ -361,7 +362,7 @@ export default function App() {
       if (redeemError) throw redeemError
       setActivationForm({ schoolName: '', licenseCode: '' })
       const { data: membership } = await supabase.from('school_memberships')
-        .select('role,class_label,schools(id,name,license_expires_at,status)')
+        .select('role,class_label,schools(id,name,license_expires_at,status,academic_system)')
         .eq('user_id', session.user.id).eq('is_active', true).limit(1).maybeSingle()
       setSchoolWorkspace(membership || null)
       setNotice('Votre établissement est maintenant activé.')
@@ -542,7 +543,7 @@ export default function App() {
         <Alerts error={error} notice={notice}/>
         {loading && <div className="mb-4 flex items-center gap-2 text-xs text-slate-500"><RefreshCw size={14} className="animate-spin"/> Synchronisation…</div>}
         {page==='overview' && <><div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4"><Metric icon={School} label="Établissements" value={schools.length} detail="Enregistrés sur la plateforme"/>{isFounder && <Metric icon={KeyRound} label="Codes disponibles" value={licenses.filter(x=>x.status==='available').length} detail="Prêts à être vendus"/>}<Metric icon={ShieldCheck} label="Licences actives" value={activeLicenses} detail="Disponibles ou attribuées"/><Metric icon={GraduationCap} label="Unités scolaires" value={units.length} detail="Primaire, collège, lycée…"/></div><div className="mt-7 grid gap-5 xl:grid-cols-[1.4fr_1fr]"><section className="panel"><div className="mb-4 flex items-center justify-between"><h3 className="font-extrabold">Derniers établissements</h3><button className="text-xs font-bold text-cyan-700" onClick={()=>navigatePage('schools')}>Tout voir</button></div><SchoolTable rows={schools.slice(0,5)}/></section><section className="panel"><h3 className="font-extrabold">Actions rapides</h3><button className="action-card mt-4" onClick={()=>{navigatePage('schools');setShowSchoolForm(true)}}><Plus size={19}/><span><strong>Créer un établissement</strong><small>Ajouter une école et ses unités</small></span></button>{isFounder && <button className="action-card mt-2" onClick={()=>navigatePage('licenses')}><KeyRound size={19}/><span><strong>Générer une licence</strong><small>Code de 3, 6 ou 9 mois</small></span></button>}
-            <button className="action-card mt-2" onClick={async()=>{setError('');setLoading(true);const {data,error:e}=await supabase.from('schools').select('id,name,slug,status,currency_code,license_expires_at').eq('slug','lumo-demo-campus').maybeSingle();setLoading(false);if(e){setError(e.message);return}if(!data){setError('L’établissement de démonstration est introuvable.');return}setDemoWorkspace({role:'school_admin',schools:data})}}><BookOpen size={19}/><span><strong>Ouvrir la démonstration</strong><small>36 élèves, classes, notes, présences et paiements fictifs</small></span></button></section></div></>}
+            <button className="action-card mt-2" onClick={async()=>{setError('');setLoading(true);const {data,error:e}=await supabase.from('schools').select('id,name,slug,status,currency_code,academic_system,license_expires_at').eq('slug','lumo-demo-campus').maybeSingle();setLoading(false);if(e){setError(e.message);return}if(!data){setError('L’établissement de démonstration est introuvable.');return}setDemoWorkspace({role:'school_admin',schools:data})}}><BookOpen size={19}/><span><strong>Ouvrir la démonstration</strong><small>36 élèves, classes, notes, présences et paiements fictifs</small></span></button></section></div></>}
         {page==='schools' && <section className="panel"><div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"><div><h3 className="font-extrabold">Tous les établissements</h3><p className="mt-1 text-xs text-slate-500">{schools.length} établissement(s) enregistré(s)</p></div><button onClick={()=>setShowSchoolForm(true)} className="primary"><Plus size={17}/> Nouvel établissement</button></div><div className="relative mb-4 max-w-sm"><Search size={16} className="absolute left-3 top-3 text-slate-400"/><input className="field pl-9" placeholder="Rechercher un établissement…" value={search} onChange={e=>setSearch(e.target.value)}/></div><SchoolTable rows={filteredSchools}/></section>}
         {page==='licenses' && isFounder && <div className="grid gap-5 xl:grid-cols-[.8fr_1.2fr]"><section className="panel"><h3 className="font-extrabold">Générer un code de licence</h3><p className="mt-2 text-sm text-slate-500">Le code en clair n’est affiché qu’une seule fois. Conserve-le avant de quitter cet écran.</p><label className="mt-5 block text-xs font-bold text-slate-600">Durée de validité</label><select value={licenseDuration} onChange={e=>setLicenseDuration(e.target.value)} className="field mt-2"><option value="3">3 mois — {money(300)}</option><option value="6">6 mois — {money(600)}</option><option value="9">9 mois — {money(900)}</option></select><button disabled={loading} onClick={generateLicense} className="primary mt-4 w-full"><KeyRound size={17}/> Générer le code</button>{newCode&&<div className="mt-5 rounded-xl border border-emerald-200 bg-emerald-50 p-4"><p className="text-xs font-bold text-emerald-800">NOUVEAU CODE — À COPIER MAINTENANT</p><div className="mt-2 flex items-center gap-2"><code className="min-w-0 flex-1 break-all text-lg font-black tracking-wider text-emerald-950">{newCode}</code><button onClick={copyCode} className="rounded-lg bg-white p-2 text-emerald-800"><Copy size={17}/></button></div></div>}<div className="mt-5 rounded-xl bg-slate-50 p-3 text-xs text-slate-500">Les paiements Stripe et Chariow ne sont pas activés. Tu gères la vente des codes manuellement.</div></section><section className="panel"><h3 className="mb-4 font-extrabold">Historique des licences</h3><LicenseTable rows={licenses} schoolName={schoolName}/></section></div>}
         {page==='admins' && isFounder && <section className="panel"><div className="mb-5"><h3 className="font-extrabold">Administrateurs de la plateforme</h3><p className="mt-1 text-sm text-slate-500">Attribue ou retire le rôle opérationnel. Ces comptes ne reçoivent jamais les droits du Fondateur.</p></div><form onSubmit={e=>{e.preventDefault();managePlatformAdmin('grant')}} className="mb-6 flex flex-col gap-3 sm:flex-row"><input required type="email" className="field flex-1" placeholder="adresse@email.com" value={adminEmail} onChange={e=>setAdminEmail(e.target.value)}/><button disabled={loading} className="primary"><Plus size={17}/> Ajouter un administrateur</button></form><div className="overflow-x-auto"><table className="w-full min-w-[520px] text-left text-sm"><thead><tr className="border-b text-[11px] uppercase tracking-wide text-slate-400"><th className="px-3 py-3">Adresse e-mail</th><th className="px-3 py-3">Dernière connexion</th><th className="px-3 py-3">Action</th></tr></thead><tbody>{platformAdmins.map(admin=><tr key={admin.id} className="border-b border-slate-100"><td className="px-3 py-4 font-semibold">{admin.email}</td><td className="px-3 py-4 text-xs text-slate-500">{date(admin.last_sign_in_at)}</td><td className="px-3 py-4"><button disabled={loading} onClick={()=>{if(window.confirm('Retirer le rôle Administrateur plateforme à '+admin.email+' ?')){managePlatformAdmin('revoke', admin.email)}}} className="rounded-lg border border-rose-200 px-3 py-2 text-xs font-bold text-rose-700">Retirer l’accès</button></td></tr>)}</tbody></table>{platformAdmins.length===0&&<Empty>Aucun administrateur délégué pour le moment.</Empty>}</div><p className="mt-4 text-xs text-slate-400">La personne doit d’abord créer un compte LUMO SCHOOL avec son adresse e-mail. Elle devra ensuite se reconnecter pour actualiser ses droits.</p></section>}
