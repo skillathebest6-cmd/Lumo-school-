@@ -108,14 +108,14 @@ export default function App() {
   const [units, setUnits] = useState([])
   const [search, setSearch] = useState('')
   const [showSchoolForm, setShowSchoolForm] = useState(false)
-  const [schoolForm, setSchoolForm] = useState({ name: '', slug: '', email: '', phone: '', address: '', levels: ['primary','college','lycee'] })
+  const [schoolForm, setSchoolForm] = useState({ name: '', slug: '', email: '', phone: '', address: '', academic_system: 'francophone', levels: ['primary','college','lycee'] })
   const [licenseDuration, setLicenseDuration] = useState('3')
   const [newCode, setNewCode] = useState('')
   const [authMode, setAuthMode] = useState('login')
   const [showPassword, setShowPassword] = useState(false)
   const [showConfirmPassword, setShowConfirmPassword] = useState(false)
   const [signIn, setSignIn] = useState({ email: '', password: '' })
-  const [signUp, setSignUp] = useState({ fullName: '', email: '', password: '', confirmPassword: '', schoolName: '', licenseCode: '', currency_code: 'GNF' })
+  const [signUp, setSignUp] = useState({ fullName: '', email: '', password: '', confirmPassword: '', schoolName: '', licenseCode: '', currency_code: 'GNF', academic_system: 'francophone' })
   const [schoolWorkspace, setSchoolWorkspace] = useState(null)
   const [schoolWorkspaceLoading, setSchoolWorkspaceLoading] = useState(false)
   const [activationForm, setActivationForm] = useState({ schoolName: '', licenseCode: '' })
@@ -302,7 +302,7 @@ export default function App() {
         })
         if (redeemError) throw redeemError
         if (schoolId) {
-          const { error: currencyError } = await supabase.from('schools').update({ currency_code: signUp.currency_code }).eq('id', schoolId)
+          const { error: currencyError } = await supabase.from('schools').update({ currency_code: signUp.currency_code, academic_system: signUp.academic_system }).eq('id', schoolId)
           if (currencyError) throw currencyError
         }
         const { data: membership, error: membershipError } = await supabase.from('school_memberships').select('role,class_label,schools(id,name,license_expires_at,status,currency_code,logo_path,stamp_path)').eq('user_id', data.session.user.id).eq('is_active', true).limit(1).maybeSingle()
@@ -310,7 +310,7 @@ export default function App() {
         setSchoolWorkspace(membership || null)
         setNotice('Félicitations ! Votre école « ' + signUp.schoolName.trim() + ' » est créée et activée. Votre espace scolaire est prêt.')
       }
-      setSignUp({ fullName: '', email: '', password: '', confirmPassword: '', schoolName: '', licenseCode: '', currency_code: 'GNF' })
+      setSignUp({ fullName: '', email: '', password: '', confirmPassword: '', schoolName: '', licenseCode: '', currency_code: 'GNF', academic_system: 'francophone' })
     } catch (e2) {
       setError(e2.message || 'Impossible de créer et activer l’établissement.')
     } finally { setLoading(false) }
@@ -378,7 +378,7 @@ export default function App() {
       const { data, error: insertError } = await supabase.from('schools').insert({
         name: schoolForm.name.trim(), slug, email: schoolForm.email.trim() || null,
         phone: schoolForm.phone.trim() || null, address: schoolForm.address.trim() || null,
-        status: 'pending'
+        academic_system: schoolForm.academic_system, status: 'pending'
       }).select('id').single()
       if (insertError) throw insertError
       const selected = unitTemplates.filter(u => schoolForm.levels.includes(u.level)).map(u => ({ ...u, school_id: data.id }))
@@ -388,7 +388,7 @@ export default function App() {
       }
       setNotice('Établissement créé. Les unités choisies sont prêtes à recevoir leurs responsables.')
       setShowSchoolForm(false)
-      setSchoolForm({ name: '', slug: '', email: '', phone: '', address: '', levels: ['primary','college','lycee'] })
+      setSchoolForm({ name: '', slug: '', email: '', phone: '', address: '', academic_system: 'francophone', levels: ['primary','college','lycee'] })
       await loadData()
     } catch (e2) { setError(e2.message || 'Création impossible.') }
     finally { setLoading(false) }
@@ -466,6 +466,22 @@ export default function App() {
           <Field label="Nom complet du responsable"><div className="auth-input-wrap"><UserRound size={17}/><input required minLength={2} autoComplete="name" value={signUp.fullName} onChange={e=>setSignUp({...signUp,fullName:e.target.value})} className="auth-input" placeholder="Votre nom complet"/></div></Field>
           <Field label="Nom de l’établissement"><div className="auth-input-wrap"><School size={17}/><input required minLength={2} value={signUp.schoolName} onChange={e=>setSignUp({...signUp,schoolName:e.target.value})} className="auth-input" placeholder="Nom officiel de votre école"/></div></Field>
           <Field label="Code de licence fourni par LUMO"><div className="auth-input-wrap"><KeyRound size={17}/><input required value={signUp.licenseCode} onChange={e=>setSignUp({...signUp,licenseCode:e.target.value.toUpperCase()})} className="auth-input uppercase tracking-wider" placeholder="Saisissez votre code"/></div></Field>
+          <div className="space-y-2">
+            <div className="text-xs font-bold text-slate-700">Système éducatif de l’établissement</div>
+            <p className="text-[11px] leading-relaxed text-slate-500">Ce choix configure les évaluations, les périodes scolaires et les documents académiques de votre école.</p>
+            <div className="grid gap-2 sm:grid-cols-2">
+              <label className={`cursor-pointer rounded-xl border p-3 transition ${signUp.academic_system==='francophone'?'border-cyan-600 bg-cyan-50 ring-1 ring-cyan-600':'border-slate-200 bg-white'}`}>
+                <input type="radio" name="signup-academic-system" value="francophone" checked={signUp.academic_system==='francophone'} onChange={()=>setSignUp({...signUp,academic_system:'francophone'})} className="mr-2 accent-cyan-700"/>
+                <span className="text-sm font-bold">Francophone</span>
+                <span className="mt-1 block text-[11px] text-slate-500">Évaluations mensuelles · compositions trimestrielles · bulletins</span>
+              </label>
+              <label className={`cursor-pointer rounded-xl border p-3 transition ${signUp.academic_system==='anglophone'?'border-cyan-600 bg-cyan-50 ring-1 ring-cyan-600':'border-slate-200 bg-white'}`}>
+                <input type="radio" name="signup-academic-system" value="anglophone" checked={signUp.academic_system==='anglophone'} onChange={()=>setSignUp({...signUp,academic_system:'anglophone'})} className="mr-2 accent-cyan-700"/>
+                <span className="text-sm font-bold">Anglophone</span>
+                <span className="mt-1 block text-[11px] text-slate-500">Monthly quizzes · term tests · Grade Sheet · Report Card</span>
+              </label>
+            </div>
+          </div>
           <Field label="Devise principale de l’établissement"><select required className="field" value={signUp.currency_code} onChange={e=>setSignUp({...signUp,currency_code:e.target.value})}>{africanCurrencies.map(([code,label])=><option key={code} value={code}>{label} ({code})</option>)}</select></Field>
           <Field label="Adresse e-mail du responsable"><div className="auth-input-wrap"><Mail size={17}/><input required type="email" autoComplete="email" value={signUp.email} onChange={e=>setSignUp({...signUp,email:e.target.value})} className="auth-input" placeholder="vous@exemple.com"/></div></Field>
           <Field label="Mot de passe"><div className="auth-input-wrap"><LockKeyhole size={17}/><input required minLength={8} type={showPassword?'text':'password'} autoComplete="new-password" value={signUp.password} onChange={e=>setSignUp({...signUp,password:e.target.value})} className="auth-input" placeholder="8 caractères minimum"/><button type="button" className="auth-eye" onClick={()=>setShowPassword(!showPassword)} aria-label="Afficher ou masquer">{showPassword?<EyeOff size={17}/>:<Eye size={17}/>}</button></div></Field>
@@ -553,7 +569,7 @@ export default function App() {
         <footer className="mt-8 flex flex-col items-center justify-between gap-2 border-t border-slate-200 pt-5 text-[11px] text-slate-400 sm:flex-row"><span>© 2026 LUMO SCHOOL · {workspaceTitle}</span><span className="flex items-center gap-1"><Globe2 size={13}/> Données synchronisées avec Supabase</span></footer>
       </div>
     </main>
-    {showSchoolForm&&<div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4"><form onSubmit={createSchool} className="max-h-[92vh] w-full max-w-xl overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl"><div className="flex items-center justify-between"><h3 className="text-xl font-black">Nouvel établissement</h3><button type="button" onClick={()=>setShowSchoolForm(false)} className="icon-btn"><X size={18}/></button></div><div className="mt-5 grid gap-4 sm:grid-cols-2"><Field label="Nom de l’établissement"><input required className="field" value={schoolForm.name} onChange={e=>setSchoolForm({...schoolForm,name:e.target.value})}/></Field><Field label="Identifiant (slug)"><input className="field" placeholder="genere-automatiquement" value={schoolForm.slug} onChange={e=>setSchoolForm({...schoolForm,slug:e.target.value})}/></Field><Field label="E-mail"><input type="email" className="field" value={schoolForm.email} onChange={e=>setSchoolForm({...schoolForm,email:e.target.value})}/></Field><Field label="Téléphone"><input className="field" value={schoolForm.phone} onChange={e=>setSchoolForm({...schoolForm,phone:e.target.value})}/></Field><div className="sm:col-span-2"><Field label="Adresse"><input className="field" value={schoolForm.address} onChange={e=>setSchoolForm({...schoolForm,address:e.target.value})}/></Field></div></div><div className="mt-5"><div className="mb-2 text-xs font-bold text-slate-600">Unités à créer</div><div className="grid gap-2 sm:grid-cols-2">{unitTemplates.map(u=><label key={u.level} className="flex items-center gap-2 rounded-lg bg-slate-50 p-3 text-sm"><input type="checkbox" checked={schoolForm.levels.includes(u.level)} onChange={e=>setSchoolForm({...schoolForm,levels:e.target.checked?[...schoolForm.levels,u.level]:schoolForm.levels.filter(x=>x!==u.level)})}/>{u.name}</label>)}</div></div><div className="mt-6 flex justify-end gap-2"><button type="button" className="secondary" onClick={()=>setShowSchoolForm(false)}>Annuler</button><button disabled={loading} className="primary">Créer l’établissement</button></div></form></div>}
+    {showSchoolForm&&<div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4"><form onSubmit={createSchool} className="max-h-[92vh] w-full max-w-xl overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl"><div className="flex items-center justify-between"><h3 className="text-xl font-black">Nouvel établissement</h3><button type="button" onClick={()=>setShowSchoolForm(false)} className="icon-btn"><X size={18}/></button></div><div className="mt-5 grid gap-4 sm:grid-cols-2"><Field label="Nom de l’établissement"><input required className="field" value={schoolForm.name} onChange={e=>setSchoolForm({...schoolForm,name:e.target.value})}/></Field><Field label="Identifiant (slug)"><input className="field" placeholder="genere-automatiquement" value={schoolForm.slug} onChange={e=>setSchoolForm({...schoolForm,slug:e.target.value})}/></Field><Field label="E-mail"><input type="email" className="field" value={schoolForm.email} onChange={e=>setSchoolForm({...schoolForm,email:e.target.value})}/></Field><Field label="Téléphone"><input className="field" value={schoolForm.phone} onChange={e=>setSchoolForm({...schoolForm,phone:e.target.value})}/></Field><div className="sm:col-span-2"><Field label="Adresse"><input className="field" value={schoolForm.address} onChange={e=>setSchoolForm({...schoolForm,address:e.target.value})}/></Field></div><div className="sm:col-span-2"><Field label="Système éducatif"><select required className="field" value={schoolForm.academic_system} onChange={e=>setSchoolForm({...schoolForm,academic_system:e.target.value})}><option value="francophone">Francophone — évaluations mensuelles et compositions trimestrielles</option><option value="anglophone">Anglophone — quizzes, term tests et report cards</option></select></Field><p className="mt-1 text-[11px] text-slate-500">Ce choix configure l’environnement académique dès la création.</p></div></div><div className="mt-5"><div className="mb-2 text-xs font-bold text-slate-600">Unités à créer</div><div className="grid gap-2 sm:grid-cols-2">{unitTemplates.map(u=><label key={u.level} className="flex items-center gap-2 rounded-lg bg-slate-50 p-3 text-sm"><input type="checkbox" checked={schoolForm.levels.includes(u.level)} onChange={e=>setSchoolForm({...schoolForm,levels:e.target.checked?[...schoolForm.levels,u.level]:schoolForm.levels.filter(x=>x!==u.level)})}/>{u.name}</label>)}</div></div><div className="mt-6 flex justify-end gap-2"><button type="button" className="secondary" onClick={()=>setShowSchoolForm(false)}>Annuler</button><button disabled={loading} className="primary">Créer l’établissement</button></div></form></div>}
   </div>
 }
 
