@@ -356,3 +356,52 @@ input,select,textarea{scroll-margin-top:90px}
     hyphens:none;
   }
 }
+
+
+/* LUMO SCHOOL dashboard reference alignment — preserve brand, improve hierarchy */
+.lumo-sidebar{
+  background:linear-gradient(180deg,#17233f 0%,#202b49 58%,#28204d 100%)!important;
+  box-shadow:8px 0 30px #111a3020!important;
+}
+.lumo-nav-item{color:#dce4f4!important;border-radius:12px!important}
+.lumo-nav-item:hover{background:#ffffff12!important;color:#fff!important}
+.lumo-nav-active{
+  background:linear-gradient(105deg,#f4d94e 0%,#ffe982 100%)!important;
+  color:#272044!important;
+  box-shadow:0 7px 20px #080d1d40!important;
+}
+.lumo-dashboard-hero{
+  background:linear-gradient(112deg,#17233f 0%,#29204f 62%,#51377e 100%)!important;
+  border:1px solid #ffffff12;
+  box-shadow:0 18px 44px #17233f24!important;
+}
+.lumo-dashboard-metrics{align-items:stretch}
+.lumo-dashboard-metrics>.lumo-stat{
+  min-height:142px;
+  display:flex;
+  flex-direction:column;
+  justify-content:space-between;
+  border-radius:19px!important;
+  box-shadow:0 10px 28px #2020440b!important;
+}
+.lumo-dashboard-metrics .lumo-stat>strong{font-variant-numeric:tabular-nums}
+.lumo-dashboard-primary-grid>.lumo-panel,
+.lumo-dashboard-secondary-grid>.lumo-panel,
+.lumo-dashboard-activity-grid>.lumo-panel{min-width:0}
+.lumo-dashboard-primary-grid>.lumo-panel:first-child{min-height:250px}
+.lumo-dashboard-secondary-grid,.lumo-dashboard-activity-grid{align-items:stretch}
+.lumo-dashboard-secondary-grid>.lumo-panel,
+.lumo-dashboard-activity-grid>.lumo-panel{height:100%}
+.lumo-topbar{backdrop-filter:blur(14px)}
+@media(max-width:767px){
+  #root .lumo-dashboard-metrics{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:10px!important}
+  #root .lumo-dashboard-metrics>.lumo-stat{min-height:126px;padding:13px!important}
+  #root .lumo-dashboard-metrics .lumo-stat>strong{font-size:clamp(19px,5.8vw,25px)!important}
+  #root .lumo-dashboard-metrics .lumo-stat>small{font-size:9px;line-height:1.4}
+  #root .lumo-dashboard-primary-grid,
+  #root .lumo-dashboard-secondary-grid,
+  #root .lumo-dashboard-activity-grid{grid-template-columns:minmax(0,1fr)!important;gap:12px!important}
+}
+@media(max-width:360px){
+  #root .lumo-dashboard-metrics{grid-template-columns:minmax(0,1fr)!important}
+}
