@@ -707,6 +707,7 @@ function StudentParentWorkspace({workspace,userEmail,onSignOut,language='fr',onL
   const [payments,setPayments]=useState([])
   const [academicDocs,setAcademicDocs]=useState([])
   const [error,setError]=useState('')
+  const classes=[...new Set(students.map(x=>x.class_label).filter(Boolean))]
   const load=useCallback(async()=>{
     setError('')
     try{
