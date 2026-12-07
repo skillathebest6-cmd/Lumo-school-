@@ -165,8 +165,9 @@ export default function App() {
   const [signUp, setSignUp] = useState({ fullName: '', email: '', password: '', confirmPassword: '', schoolName: '', licenseCode: '', currency_code: 'GNF', academic_system: 'francophone' })
   const [schoolWorkspace, setSchoolWorkspace] = useState(null)
   const [schoolWorkspaceLoading, setSchoolWorkspaceLoading] = useState(false)
+  const schoolActivationInProgress = useRef(false)
   const [workspaceLoadError, setWorkspaceLoadError] = useState('')
-  const [activationForm, setActivationForm] = useState({ schoolName: '', licenseCode: '', academic_system: 'francophone', currency_code: 'GNF', email: '', phone: '', address: '' })
+  const [activationForm, setActivationForm] = useState(() => { try { const pending = JSON.parse(localStorage.getItem('lumo_pending_school_activation') || 'null'); return { schoolName: pending?.schoolName || '', licenseCode: pending?.licenseCode || '', academic_system: pending?.academic_system || 'francophone', currency_code: pending?.currency_code || 'GNF', email: '', phone: '', address: '' } } catch { return { schoolName: '', licenseCode: '', academic_system: 'francophone', currency_code: 'GNF', email: '', phone: '', address: '' } } })
   const [joinForm,setJoinForm] = useState({email:'',password:'',confirmPassword:'',accessCode:''})
   const [pendingJoinCode,setPendingJoinCode] = useState(()=>typeof window!=='undefined'?(window.localStorage.getItem('lumo_pending_invite')||''):'')
 
@@ -285,6 +286,7 @@ export default function App() {
   useEffect(() => { if (isPlatformAdmin) loadData() }, [isPlatformAdmin, loadData])
   useEffect(() => {
     if (!session || isPlatformAdmin) { setSchoolWorkspace(null); return }
+    if (schoolActivationInProgress.current) return
     let alive = true
     setSchoolWorkspaceLoading(true)
     setWorkspaceLoadError('')
@@ -336,6 +338,7 @@ export default function App() {
     if (signUp.password !== signUp.confirmPassword) { setError('Les deux mots de passe ne correspondent pas.'); return }
     if (signUp.schoolName.trim().length < 2) { setError('Le nom de l’établissement est obligatoire.'); return }
     if (!signUp.licenseCode.trim()) { setError('Le code de licence fourni par LUMO SCHOOL est obligatoire.'); return }
+    schoolActivationInProgress.current = true
     setLoading(true)
     try {
       const email = signUp.email.trim().toLowerCase()
@@ -383,7 +386,7 @@ export default function App() {
       }
       setSignUp({ fullName: '', email: '', password: '', confirmPassword: '', schoolName: '', licenseCode: '', currency_code: 'GNF', academic_system: 'francophone' })
     } catch (e2) { setError(e2.message || 'Impossible de créer et activer l’établissement.') }
-    finally { setLoading(false) }
+    finally { schoolActivationInProgress.current = false; setLoading(false) }
   }
   async function handleJoinSchool(e) {
     e.preventDefault();setError('');setNotice('')
