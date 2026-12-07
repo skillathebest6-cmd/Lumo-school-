@@ -26,14 +26,14 @@ self.addEventListener('push', event => {
     icon: '/icons/lumo-192.svg',
     badge: '/icons/lumo-192.svg',
     tag: payload.tag || 'lumo-school-notification',
-    data: { url: payload.url || '/?page=notifications' },
+    data: { url: payload.url || '/?notifications=1' },
     renotify: true
   }));
 });
 
 self.addEventListener('notificationclick', event => {
   event.notification.close();
-  const target = new URL(event.notification.data?.url || '/?page=notifications', self.location.origin).href;
+  const target = new URL(event.notification.data?.url || '/?notifications=1', self.location.origin).href;
   event.waitUntil((async () => {
     const clientsList = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
     for (const client of clientsList) {
