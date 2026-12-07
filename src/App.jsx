@@ -162,11 +162,11 @@ export default function App() {
   const [showPassword, setShowPassword] = useState(false)
   const [showConfirmPassword, setShowConfirmPassword] = useState(false)
   const [signIn, setSignIn] = useState({ email: '', password: '' })
-  const [signUp, setSignUp] = useState({ fullName: '', email: '', password: '', confirmPassword: '', schoolName: '', licenseCode: '', currency_code: 'GNF', academic_system: 'francophone' })
+  const [signUp, setSignUp] = useState({ fullName: '', email: '', password: '', confirmPassword: '', schoolName: '', currency_code: 'GNF', academic_system: 'francophone' })
   const [schoolWorkspace, setSchoolWorkspace] = useState(null)
   const [schoolWorkspaceLoading, setSchoolWorkspaceLoading] = useState(false)
   const [workspaceLoadError, setWorkspaceLoadError] = useState('')
-  const [activationForm, setActivationForm] = useState({ schoolName: '', licenseCode: '' })
+  const [activationForm, setActivationForm] = useState({ schoolName: '', academic_system: 'francophone', currency_code: 'GNF', email: '', phone: '', address: '' })
   const [joinForm,setJoinForm] = useState({email:'',password:'',confirmPassword:'',accessCode:''})
   const [pendingJoinCode,setPendingJoinCode] = useState(()=>typeof window!=='undefined'?(window.localStorage.getItem('lumo_pending_invite')||''):'')
 
@@ -335,7 +335,6 @@ export default function App() {
     if (signUp.password.length < 8) { setError('Le mot de passe doit contenir au moins 8 caractères.'); return }
     if (signUp.password !== signUp.confirmPassword) { setError('Les deux mots de passe ne correspondent pas.'); return }
     if (signUp.schoolName.trim().length < 2) { setError('Le nom de l’établissement est obligatoire.'); return }
-    if (!signUp.licenseCode.trim()) { setError('Le code de licence fourni par LUMO SCHOOL est obligatoire.'); return }
     setLoading(true)
     try {
       const email = signUp.email.trim().toLowerCase()
@@ -345,7 +344,7 @@ export default function App() {
       })
       if (signUpError) throw signUpError
       if (!data.session) {
-        setNotice('Compte créé. Une confirmation e-mail est nécessaire avant l’activation. Reconnectez-vous ensuite pour finaliser l’inscription de votre école.')
+        setNotice('Compte créé. Confirmez votre adresse e-mail, puis reconnectez-vous : vous pourrez créer votre école sans code de licence.')
         setAuthMode('login')
         setSignIn({ email, password: '' })
         return
@@ -358,27 +357,21 @@ export default function App() {
           setNotice(activation.message || 'Espace Fondateur activé.')
         } else setNotice('Compte créé. Ton espace Fondateur sera vérifié à la prochaine connexion.')
       } else {
-        const slug = signUp.schoolName.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
-        const { data: schoolId, error: redeemError } = await supabase.rpc('redeem_license', {
-          p_code: signUp.licenseCode.trim(),
-          p_school_name: signUp.schoolName.trim(),
-          p_slug: slug,
-          p_academic_system: signUp.academic_system
+        const { error: createError } = await supabase.rpc('create_school_self_service', {
+          p_name: signUp.schoolName.trim(), p_academic_system: signUp.academic_system,
+          p_currency_code: signUp.currency_code, p_email: email
         })
-        if (redeemError) throw redeemError
-        if (schoolId) {
-          const { error: currencyError } = await supabase.from('schools').update({ currency_code: signUp.currency_code }).eq('id', schoolId)
-          if (currencyError) throw currencyError
-        }
-        const { data: membership, error: membershipError } = await supabase.from('school_memberships').select('role,class_label,schools(id,name,license_expires_at,status,currency_code,logo_path,stamp_path)').eq('user_id', data.session.user.id).eq('is_active', true).limit(1).maybeSingle()
+        if (createError) throw createError
+        const { data: membership, error: membershipError } = await supabase.from('school_memberships')
+          .select('role,class_label,schools(id,name,license_expires_at,status,currency_code,logo_path,stamp_path,academic_system)')
+          .eq('user_id', data.session.user.id).eq('is_active', true).limit(1).maybeSingle()
         if (membershipError) throw membershipError
         setSchoolWorkspace(membership || null)
-        setNotice('Félicitations ! Votre école « ' + signUp.schoolName.trim() + ' » est créée et activée. Votre espace scolaire est prêt.')
+        setNotice('Félicitations ! Votre école « ' + signUp.schoolName.trim() + ' » est créée. Votre espace scolaire est prêt.')
       }
-      setSignUp({ fullName: '', email: '', password: '', confirmPassword: '', schoolName: '', licenseCode: '', currency_code: 'GNF', academic_system: 'francophone' })
-    } catch (e2) {
-      setError(e2.message || 'Impossible de créer et activer l’établissement.')
-    } finally { setLoading(false) }
+      setSignUp({ fullName: '', email: '', password: '', confirmPassword: '', schoolName: '', currency_code: 'GNF', academic_system: 'francophone' })
+    } catch (e2) { setError(e2.message || 'Impossible de créer l’établissement.') }
+    finally { setLoading(false) }
   }
   async function handleJoinSchool(e) {
     e.preventDefault();setError('');setNotice('')
@@ -412,25 +405,23 @@ export default function App() {
 
   async function activateExistingSchool(e) {
     e.preventDefault(); setError(''); setNotice('')
-    if (activationForm.schoolName.trim().length < 2 || !activationForm.licenseCode.trim()) {
-      setError('Renseigne le nom de l’école et le code de licence.'); return
-    }
+    if (activationForm.schoolName.trim().length < 2) { setError('Renseigne le nom de ton établissement.'); return }
     setLoading(true)
     try {
-      const slug = activationForm.schoolName.trim().toLowerCase().normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
-      const { error: redeemError } = await supabase.rpc('redeem_license', {
-        p_code: activationForm.licenseCode.trim(),
-        p_school_name: activationForm.schoolName.trim(),
-        p_slug: slug
+      const { error: createError } = await supabase.rpc('create_school_self_service', {
+        p_name: activationForm.schoolName.trim(), p_academic_system: activationForm.academic_system,
+        p_currency_code: activationForm.currency_code,
+        p_email: activationForm.email.trim() || session.user.email || null,
+        p_phone: activationForm.phone.trim() || null, p_address: activationForm.address.trim() || null
       })
-      if (redeemError) throw redeemError
-      setActivationForm({ schoolName: '', licenseCode: '' })
-      const { data: membership } = await supabase.from('school_memberships')
-        .select('role,class_label,schools(id,name,license_expires_at,status)')
+      if (createError) throw createError
+      const { data: membership, error: membershipError } = await supabase.from('school_memberships')
+        .select('role,class_label,schools(id,name,license_expires_at,status,currency_code,logo_path,stamp_path,academic_system)')
         .eq('user_id', session.user.id).eq('is_active', true).limit(1).maybeSingle()
+      if (membershipError) throw membershipError
       setSchoolWorkspace(membership || null)
-      setNotice('Votre établissement est maintenant activé.')
-    } catch (e) { setError(e.message || 'Activation impossible.') }
+      setNotice('Votre établissement est créé et activé. Votre tableau de bord est prêt.')
+    } catch (e) { setError(e.message || 'Création impossible.') }
     finally { setLoading(false) }
   }
 
@@ -531,13 +522,12 @@ export default function App() {
           <Field label="Nom complet du responsable"><div className="auth-input-wrap"><UserRound size={17}/><input required minLength={2} autoComplete="name" value={signUp.fullName} onChange={e=>setSignUp({...signUp,fullName:e.target.value})} className="auth-input" placeholder="Votre nom complet"/></div></Field>
           <Field label="Nom de l’établissement"><div className="auth-input-wrap"><School size={17}/><input required minLength={2} value={signUp.schoolName} onChange={e=>setSignUp({...signUp,schoolName:e.target.value})} className="auth-input" placeholder="Nom officiel de votre école"/></div></Field>
           <Field label="Système scolaire / Academic system"><select required className="field" value={signUp.academic_system} onChange={e=>setSignUp({...signUp,academic_system:e.target.value})}><option value="francophone">Francophone · Programme français</option><option value="anglophone">Anglophone · English curriculum</option></select></Field>
-          <Field label="Code de licence fourni par LUMO"><div className="auth-input-wrap"><KeyRound size={17}/><input required value={signUp.licenseCode} onChange={e=>setSignUp({...signUp,licenseCode:e.target.value.toUpperCase()})} className="auth-input uppercase tracking-wider" placeholder="Saisissez votre code"/></div></Field>
           <Field label="Devise principale de l’établissement"><select required className="field" value={signUp.currency_code} onChange={e=>setSignUp({...signUp,currency_code:e.target.value})}>{africanCurrencies.map(([code,label])=><option key={code} value={code}>{label} ({code})</option>)}</select></Field>
           <Field label="Adresse e-mail du responsable"><div className="auth-input-wrap"><Mail size={17}/><input required type="email" autoComplete="email" value={signUp.email} onChange={e=>setSignUp({...signUp,email:e.target.value})} className="auth-input" placeholder="vous@exemple.com"/></div></Field>
           <Field label="Mot de passe"><div className="auth-input-wrap"><LockKeyhole size={17}/><input required minLength={8} type={showPassword?'text':'password'} autoComplete="new-password" value={signUp.password} onChange={e=>setSignUp({...signUp,password:e.target.value})} className="auth-input" placeholder="8 caractères minimum"/><button type="button" className="auth-eye" onClick={()=>setShowPassword(!showPassword)} aria-label="Afficher ou masquer">{showPassword?<EyeOff size={17}/>:<Eye size={17}/>}</button></div></Field>
           <Field label="Confirmer le mot de passe"><div className="auth-input-wrap"><LockKeyhole size={17}/><input required minLength={8} type={showConfirmPassword?'text':'password'} autoComplete="new-password" value={signUp.confirmPassword} onChange={e=>setSignUp({...signUp,confirmPassword:e.target.value})} className="auth-input" placeholder="Répétez le mot de passe"/><button type="button" className="auth-eye" onClick={()=>setShowConfirmPassword(!showConfirmPassword)} aria-label="Afficher ou masquer">{showConfirmPassword?<EyeOff size={17}/>:<Eye size={17}/>}</button></div></Field>
-          <p className="pt-1 text-[11px] leading-relaxed text-slate-500">Votre compte devient le compte responsable de l’école. Le code active votre licence et ne peut être utilisé qu’une seule fois.</p>
-          <button disabled={loading} className="auth-submit">{loading?'Création et activation…':<>Créer et activer mon école <ArrowRight size={17}/></>}</button>
+          <p className="pt-1 text-[11px] leading-relaxed text-slate-500">Votre compte devient le compte responsable de l’école. Une période d’essai de 30 jours est incluse pour découvrir la plateforme.</p>
+          <button disabled={loading} className="auth-submit">{loading?'Création et activation…':<>Créer mon école <ArrowRight size={17}/></>}</button>
         </form>}
         <Alerts error={error} notice={notice}/>
         <div className="auth-secure"><LockKeyhole size={13}/> Connexion sécurisée par Supabase Auth</div>
@@ -556,13 +546,17 @@ export default function App() {
     return <Centered><Panel>
       <Logo/>
       {schoolWorkspaceLoading ? <div className="py-10 text-center text-sm text-slate-500">Chargement de votre espace scolaire…</div> : workspaceLoadError ? <div className="mt-7 rounded-2xl border border-rose-100 bg-rose-50 p-5 text-left"><div className="flex items-center gap-2 font-bold text-rose-800"><AlertCircle size={19}/> Connexion interrompue</div><p className="mt-2 text-sm text-rose-700">{workspaceLoadError}</p><button onClick={()=>window.location.reload()} className="primary mt-4 w-full">Réessayer</button></div> : <>
-        <div className="mt-7 flex h-14 w-14 items-center justify-center rounded-2xl bg-amber-50 text-amber-600"><ShieldCheck size={28}/></div>
-        <h1 className="mt-5 text-2xl font-black">Aucun établissement associé</h1>
-        <p className="mt-2 text-sm text-slate-500">Le compte <strong>{userEmail}</strong> n’est pas encore associé à une école active. Tu peux terminer l’activation ici avec le code reçu du Fondateur.</p>
+        <div className="mt-7 flex h-14 w-14 items-center justify-center rounded-2xl bg-cyan-50 text-cyan-700"><School size={28}/></div>
+        <h1 className="mt-5 text-2xl font-black">Créons votre établissement</h1>
+        <p className="mt-2 text-sm text-slate-500">Le compte <strong>{userEmail}</strong> est prêt. Renseignez les informations de votre école : elle sera créée automatiquement et vous arriverez directement sur votre tableau de bord. Aucun code de licence n’est nécessaire pour commencer.</p>
         <form onSubmit={activateExistingSchool} className="mt-5 space-y-3 text-left">
           <Field label="Nom de l’établissement"><input required minLength={2} className="field" value={activationForm.schoolName} onChange={e=>setActivationForm({...activationForm,schoolName:e.target.value})} placeholder="Nom officiel de l’école"/></Field>
-          <Field label="Code de licence"><input required className="field uppercase tracking-wider" value={activationForm.licenseCode} onChange={e=>setActivationForm({...activationForm,licenseCode:e.target.value.toUpperCase()})} placeholder="Code fourni par LUMO SCHOOL"/></Field>
-          <button disabled={loading} className="primary w-full">{loading?'Activation…':'Activer mon école'}</button>
+          <Field label="Système scolaire"><select className="field" value={activationForm.academic_system} onChange={e=>setActivationForm({...activationForm,academic_system:e.target.value})}><option value="francophone">Francophone · Programme français</option><option value="anglophone">Anglophone · English curriculum</option></select></Field>
+          <Field label="Devise principale"><select className="field" value={activationForm.currency_code} onChange={e=>setActivationForm({...activationForm,currency_code:e.target.value})}>{africanCurrencies.map(([code,label])=><option key={code} value={code}>{label} ({code})</option>)}</select></Field>
+          <Field label="E-mail de l’établissement (facultatif)"><input type="email" className="field" value={activationForm.email} onChange={e=>setActivationForm({...activationForm,email:e.target.value})} placeholder={userEmail}/></Field>
+          <Field label="Téléphone (facultatif)"><input className="field" value={activationForm.phone} onChange={e=>setActivationForm({...activationForm,phone:e.target.value})} placeholder="+224..."/></Field>
+          <Field label="Adresse (facultatif)"><input className="field" value={activationForm.address} onChange={e=>setActivationForm({...activationForm,address:e.target.value})} placeholder="Ville, quartier, adresse"/></Field>
+          <button disabled={loading} className="primary w-full">{loading?'Création de votre école…':'Créer mon école et accéder au tableau de bord'}</button>
         </form>
       </>}
       <button onClick={handleSignOut} className="secondary mt-5 w-full"><LogOut size={16}/> Se déconnecter</button><Alerts error={error}/>
