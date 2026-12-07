@@ -1382,6 +1382,23 @@ function SchoolAdminWorkspace({workspace,userEmail,onSignOut,language='fr',onLan
       ])
       if (studentResult.error) throw studentResult.error
       if (unitResult.error) throw unitResult.error
+      // Older schools created through license activation may not yet have organizational units.
+      // Provision the standard school units once so unit selectors are never empty.
+      if (!(unitResult.data || []).length) {
+        const academicSystem = school.academic_system || 'francophone'
+        const defaults = unitTemplates.filter(u => ['primary','college','lycee'].includes(u.level)).map(u => ({
+          school_id: schoolId,
+          level: u.level,
+          name: academicSystem === 'anglophone' ? u.name_en : u.name,
+          manager_title: academicSystem === 'anglophone' ? u.manager_title_en : u.manager_title,
+          is_active: true
+        }))
+        const { error: seedError } = await supabase.from('school_units').upsert(defaults, { onConflict: 'school_id,level,name', ignoreDuplicates: true })
+        if (seedError) throw seedError
+        const { data: seededUnits, error: reloadUnitsError } = await supabase.from('school_units').select('id,name,level,manager_title,is_active').eq('school_id', schoolId).order('created_at',{ascending:true})
+        if (reloadUnitsError) throw reloadUnitsError
+        unitResult.data = seededUnits || []
+      }
       if (paymentResult.error) throw paymentResult.error
       if (tuitionResult.error) throw tuitionResult.error
       if (assessmentResult.error) throw assessmentResult.error
@@ -1815,7 +1832,7 @@ function SchoolAdminWorkspace({workspace,userEmail,onSignOut,language='fr',onLan
             <div className="mt-5"><label className="mb-2 block text-xs font-bold text-slate-600">Recherche rapide dans les dossiers (nom, matricule, classe, e-mail)</label><div className="relative"><Search size={16} className="absolute left-3 top-3 text-slate-400"/><input className="field pl-9" value={inviteSearch} onChange={e=>setInviteSearch(e.target.value)} placeholder="Saisir un nom, matricule ou classe…"/></div><p className="mt-1 text-[11px] text-slate-400">La liste des élèves et des enseignants ci-dessous sera filtrée selon votre recherche.</p></div>
             <form onSubmit={createSchoolInvitation} className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
               <Field label="Rôle attribué"><select className="field" value={invitationForm.role} onChange={e=>setInvitationForm({...invitationForm,role:e.target.value,target_name:'',target_email:'',unit_id:'',class_label:'',subject_label:'',student_id:''})}><option value="teacher">Enseignant</option><option value="chef_de_classe">Chef de classe</option><option value="director">Directeur d’unité</option><option value="deputy_director">Directeur adjoint</option><option value="general_secretary">Secrétaire général</option><option value="accountant">Comptable</option><option value="student">Élève</option><option value="parent">Parent / tuteur</option></select></Field>
-              {(invitationForm.role==='director'||invitationForm.role==='deputy_director')&&<Field label="Unité à superviser"><select required className="field" value={invitationForm.unit_id} onChange={e=>setInvitationForm({...invitationForm,unit_id:e.target.value})}><option value="">Choisir une unité</option>{units.filter(u=>u.is_active).map(u=><option key={u.id} value={u.id}>{u.name}</option>)}</select></Field>}
+              {(invitationForm.role==='director'||invitationForm.role==='deputy_director')&&<Field label="Unité à superviser"><select required className="field" value={invitationForm.unit_id} onChange={e=>setInvitationForm({...invitationForm,unit_id:e.target.value})}><option value="">Choisir une unité</option>{units.filter(u=>u.is_active).map(u=><option key={u.id} value={u.id}>{u.name}</option>)}}</select></Field>}
               {(invitationForm.role==='student'||invitationForm.role==='parent')&&<><Field label="Classe des élèves à inviter"><select className="field" value={inviteClassFilter} onChange={e=>{setInviteClassFilter(e.target.value);setInvitationForm(v=>({...v,student_id:''}))}}><option value="">Toutes les classes</option>{availableClasses.map(c=><option key={c} value={c}>{c}</option>)}</select></Field><Field label="Dossier élève à rattacher"><select required className="field" value={invitationForm.student_id} onChange={e=>setInvitationForm({...invitationForm,student_id:e.target.value})}><option value="">Sélectionner un élève ({filteredInviteStudents.length})</option>{filteredInviteStudents.map(st=><option key={st.id} value={st.id}>{st.first_name} {st.last_name} · {st.student_number} · {st.class_label||'Sans classe'}</option>)}</select></Field></>}{invitationForm.role==='chef_de_classe'&&<Field label="Classe du chef de classe"><input required list="lumo-class-options" className="field" value={invitationForm.class_label} onChange={e=>setInvitationForm({...invitationForm,class_label:e.target.value})} placeholder="Ex. Terminale A"/></Field>}{invitationForm.role==='teacher'&&<><Field label="Nom complet de l’enseignant"><input required className="field" value={invitationForm.target_name} onChange={e=>setInvitationForm({...invitationForm,target_name:e.target.value})} placeholder="Ex. Ibrahima Diallo"/></Field><Field label="E-mail professionnel"><input required type="email" className="field" value={invitationForm.target_email} onChange={e=>setInvitationForm({...invitationForm,target_email:e.target.value})} placeholder="enseignant@ecole.com"/></Field><Field label="Classe attribuée"><input required list="lumo-class-options" className="field" value={invitationForm.class_label} onChange={e=>setInvitationForm({...invitationForm,class_label:e.target.value})} placeholder="Ex. Terminale A"/></Field><Field label="Matière enseignée"><input required className="field" value={invitationForm.subject_label} onChange={e=>setInvitationForm({...invitationForm,subject_label:e.target.value})} placeholder="Ex. Mathématiques"/></Field></>}
               <Field label="Validité du code"><select className="field" value={invitationForm.expires_days} onChange={e=>setInvitationForm({...invitationForm,expires_days:e.target.value})}><option value="1">24 heures</option><option value="7">7 jours</option><option value="14">14 jours</option><option value="30">30 jours</option></select></Field>
               <div className="flex items-end"><button disabled={saving} className="primary w-full"><KeyRound size={16}/>{saving?'Génération…':'Générer le code d’accès'}</button></div>
