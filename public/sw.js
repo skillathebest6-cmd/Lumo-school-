@@ -17,6 +17,36 @@ self.addEventListener('activate', event => {
   );
 });
 
+
+self.addEventListener('push', event => {
+  let payload = {};
+  try { payload = event.data ? event.data.json() : {}; } catch { payload = { body: event.data?.text() || '' }; }
+  event.waitUntil(self.registration.showNotification(payload.title || 'LUMO SCHOOL', {
+    body: payload.body || 'Vous avez une nouvelle notification.',
+    icon: '/icons/lumo-192.svg',
+    badge: '/icons/lumo-192.svg',
+    tag: payload.tag || 'lumo-school-notification',
+    data: { url: payload.url || '/?page=notifications' },
+    renotify: true
+  }));
+});
+
+self.addEventListener('notificationclick', event => {
+  event.notification.close();
+  const target = new URL(event.notification.data?.url || '/?page=notifications', self.location.origin).href;
+  event.waitUntil((async () => {
+    const clientsList = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    for (const client of clientsList) {
+      if ('focus' in client) {
+        await client.focus();
+        client.postMessage({ type: 'LUMO_OPEN_NOTIFICATIONS' });
+        return;
+      }
+    }
+    if (self.clients.openWindow) await self.clients.openWindow(target);
+  })());
+});
+
 self.addEventListener('message', event => {
   if (event.data === 'SKIP_WAITING') self.skipWaiting();
 });
