@@ -1311,6 +1311,7 @@ function SchoolAdminWorkspace({workspace,userEmail,onSignOut,language='fr',onLan
   const [notice,setNotice] = useState('')
   const [search,setSearch] = useState('')
   const [selectedClass,setSelectedClass] = useState('all')
+  const [selectedUnitId,setSelectedUnitId] = useState('')
   const [branding,setBranding] = useState({logoUrl:'',stampUrl:'',logoPath:school.logo_path||'',stampPath:school.stamp_path||''})
   const [brandingBusy,setBrandingBusy] = useState('')
   const [brandingError,setBrandingError] = useState('')
