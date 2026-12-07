@@ -344,7 +344,7 @@ export default function App() {
       const email = signUp.email.trim().toLowerCase()
       const { data, error: signUpError } = await supabase.auth.signUp({
         email, password: signUp.password,
-        options: { data: { full_name: signUp.fullName.trim() }, emailRedirectTo: authRedirectUrl() }
+        options: { data: { full_name: signUp.fullName.trim() }, emailRedirectTo: window.location.origin }
       })
       if (signUpError) throw signUpError
       if (!data.session) {
@@ -398,7 +398,7 @@ export default function App() {
     if(joinForm.password!==joinForm.confirmPassword){setError('Les deux mots de passe ne correspondent pas.');return}
     setLoading(true)
     try{
-      const redirectUrl='https://lumo-school-git-feat-platform-foundation-matengbeh-innovation.vercel.app'
+      const redirectUrl=window.location.origin
       const {data,error:signUpError}=await supabase.auth.signUp({
         email,
         password:joinForm.password,
