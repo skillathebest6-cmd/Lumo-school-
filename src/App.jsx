@@ -764,6 +764,9 @@ function TeacherAnnouncementComposer({school,classes:assignedClasses=[]}){
   return <section className="lumo-panel mt-4"><h3 className="font-black">Annonces à mes classes</h3><p className="mt-1 text-xs text-slate-500">Tu peux communiquer uniquement aux classes qui te sont attribuées.</p>{error&&<p className="mt-3 rounded-lg bg-rose-50 p-2 text-xs text-rose-700">{error}</p>}{notice&&<p className="mt-3 rounded-lg bg-emerald-50 p-2 text-xs text-emerald-700">{notice}</p>}<form onSubmit={publish} className="mt-4 grid gap-3 sm:grid-cols-2"><Field label="Classe"><select className="field" value={form.class_label} onChange={e=>setForm({...form,class_label:e.target.value})}>{classes.map(x=><option key={x}>{x}</option>)}</select></Field><Field label="Titre"><input required minLength={3} maxLength={180} className="field" value={form.title} onChange={e=>setForm({...form,title:e.target.value})}/></Field><div className="sm:col-span-2"><Field label="Message"><textarea required maxLength={10000} className="field min-h-28" value={form.body} onChange={e=>setForm({...form,body:e.target.value})}/></Field></div><button disabled={busy||!classes.length} className="primary sm:col-span-2"><Send size={15}/>{busy?'Publication…':'Publier pour cette classe'}</button></form><div className="mt-5 space-y-2">{items.map(x=><article key={x.id} className="rounded-xl border border-slate-100 p-3"><div className="flex flex-wrap justify-between gap-2"><strong className="text-sm">{x.title}</strong><span className="text-[10px] text-violet-600">{x.class_label} · {date(x.published_at)}</span></div><p className="mt-2 whitespace-pre-wrap text-xs text-slate-600">{x.body}</p></article>)}</div></section>
 }
 
+const LUMO_VAPID_PUBLIC_KEY = 'BB8nYuctKqQ6UrAB-jTZdrPtwfyyDLsJvJG9rt6Pz9pSJEm2HaR42Z2aW_6qVD5rM4C6nffbhpnemcJRT1IAs4c'
+function urlBase64ToUint8Array(value) { const padding='='.repeat((4-value.length%4)%4); const raw=atob((value+padding).replace(/-/g,'+').replace(/_/g,'/')); return Uint8Array.from([...raw].map(char=>char.charCodeAt(0))) }
+
 function SchoolNotificationCenter({schoolId,userEmail,role,fullPage=false}) {
   const [items,setItems]=useState([])
   const [open,setOpen]=useState(false)
@@ -789,10 +792,17 @@ function SchoolNotificationCenter({schoolId,userEmail,role,fullPage=false}) {
   const unread=items.filter(x=>!readIds.includes(x.id)).length
   function markAllRead(){const ids=items.map(x=>x.id);setReadIds(ids);try{localStorage.setItem('lumo_read_notifications_'+schoolId+'_'+userEmail,JSON.stringify(ids))}catch{}}
   async function enableDeviceNotifications(){
-    if(!('Notification' in window)){setMessage('Les notifications système ne sont pas prises en charge par ce navigateur.');return}
-    const result=await Notification.requestPermission();setPermission(result)
-    if(result==='granted')setMessage('Autorisation accordée sur cet appareil. Les alertes push lorsque l’application est fermée nécessitent encore la configuration du service d’envoi sécurisé.')
-    else setMessage('Autorisation non accordée. Vous pouvez la modifier dans les réglages du navigateur.')
+    try{
+      if(!('Notification' in window)||!('serviceWorker' in navigator)||!('PushManager' in window)){setMessage('Les notifications push ne sont pas prises en charge sur cet appareil ou ce navigateur.');return}
+      const result=await Notification.requestPermission();setPermission(result)
+      if(result!=='granted'){setMessage('Autorisation non accordée. Active-la dans les réglages de Safari ou de l’application.');return}
+      const registration=await navigator.serviceWorker.ready
+      let subscription=await registration.pushManager.getSubscription()
+      if(!subscription)subscription=await registration.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:urlBase64ToUint8Array(LUMO_VAPID_PUBLIC_KEY)})
+      const {error}=await supabase.functions.invoke('lumo-push',{body:{action:'subscribe',school_id:schoolId,subscription:subscription.toJSON()}})
+      if(error)throw error
+      setMessage('Notifications push activées sur cet appareil. Tu recevras les nouvelles annonces même lorsque LUMO SCHOOL est en arrière-plan.')
+    }catch(error){setMessage(error.message||'Impossible d’activer les notifications sur cet appareil.')}
   }
   return <section className={fullPage?'lumo-panel':'relative'}>
     {!fullPage&&<button type="button" onClick={()=>setOpen(v=>!v)} className="relative inline-flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 shadow-sm hover:bg-slate-50" title="Notifications" aria-label="Notifications"><Bell size={18}/>{unread>0&&<span className="absolute -right-1 -top-1 grid min-h-5 min-w-5 place-items-center rounded-full bg-rose-600 px-1 text-[10px] font-black text-white">{unread>9?'9+':unread}</span>}</button>}
@@ -1469,7 +1479,7 @@ function SchoolAdminWorkspace({workspace,userEmail,onSignOut,language='fr',onLan
       const payload={school_id:schoolId,title:announcementForm.title.trim(),body:announcementForm.body.trim(),audience:announcementForm.audience,class_label:announcementForm.audience==='class'?announcementForm.class_label.trim():null,expires_at:announcementForm.expires_at?new Date(announcementForm.expires_at+'T23:59:59').toISOString():null,created_by:(await supabase.auth.getUser()).data.user.id,is_published:true}
       const {data,error:e2}=await supabase.from('school_announcements').insert(payload).select('id,title,body,audience,published_at,expires_at,is_published,created_at').single()
       if(e2)throw e2
-      setAnnouncements(rows=>[data,...rows]);setAnnouncementForm({title:'',body:'',audience:'all',class_label:'',expires_at:''});setNotice('Annonce publiée.')
+      setAnnouncements(rows=>[data,...rows]);setAnnouncementForm({title:'',body:'',audience:'all',class_label:'',expires_at:''});const {data:pushResult,error:pushError}=await supabase.functions.invoke('lumo-push',{body:{action:'send',school_id:schoolId,notification:{title:data.title,body:data.body,audience:data.audience,class_label:data.class_label}}});setNotice(pushError?'Annonce publiée, mais l’envoi push a échoué : '+pushError.message:'Annonce publiée. Notifications envoyées à '+(pushResult?.sent||0)+' appareil(s).')
     }catch(err){setError(err.message||'Publication impossible.')}finally{setSaving(false)}
   }
   async function toggleAnnouncement(item){
