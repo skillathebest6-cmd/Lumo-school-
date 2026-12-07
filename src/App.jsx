@@ -774,7 +774,7 @@ function SchoolNotificationCenter({schoolId,userEmail,role,fullPage=false}) {
   const [permission,setPermission]=useState(typeof Notification!=='undefined'?Notification.permission:'unsupported')
   const [pushEnabled,setPushEnabled]=useState(false)
   const [message,setMessage]=useState('')
-  useEffect(()=>{let active=true;if('serviceWorker' in navigator)navigator.serviceWorker.ready.then(reg=>reg.pushManager.getSubscription()).then(sub=>{if(active)setPushEnabled(!!sub)}).catch(()=>{});return()=>{active=false}},[])
+  useEffect(()=>{let active=true;if(new URLSearchParams(window.location.search).get('notifications')==='1')setOpen(true);if('serviceWorker' in navigator){const onMessage=event=>{if(event.data?.type==='LUMO_OPEN_NOTIFICATIONS')setOpen(true)};navigator.serviceWorker.addEventListener('message',onMessage);navigator.serviceWorker.ready.then(reg=>reg.pushManager.getSubscription()).then(sub=>{if(active)setPushEnabled(!!sub)}).catch(()=>{});return()=>{active=false;navigator.serviceWorker.removeEventListener('message',onMessage)}}return()=>{active=false}},[])
   const load=useCallback(async()=>{
     if(!schoolId)return
     const {data,error}=await supabase.from('school_announcements').select('id,title,body,audience,class_label,published_at,expires_at').eq('school_id',schoolId).eq('is_published',true).order('published_at',{ascending:false}).limit(50)
@@ -795,7 +795,7 @@ function SchoolNotificationCenter({schoolId,userEmail,role,fullPage=false}) {
   function markAllRead(){const ids=items.map(x=>x.id);setReadIds(ids);try{localStorage.setItem('lumo_read_notifications_'+schoolId+'_'+userEmail,JSON.stringify(ids))}catch{}}
   async function enableDeviceNotifications(){
     try{
-      if(!('Notification' in window)||!('serviceWorker' in navigator)||!('PushManager' in window)){setMessage('Les notifications push ne sont pas prises en charge sur cet appareil ou ce navigateur.');return}
+      if(!('Notification' in window)||!('serviceWorker' in navigator)||!('PushManager' in window)){setMessage(/iPhone|iPad|iPod/i.test(navigator.userAgent)?'Sur iPhone ou iPad, ajoute LUMO SCHOOL à l’écran d’accueil, ouvre-la depuis son icône, puis réessaie.':'Les notifications push ne sont pas prises en charge par ce navigateur.');return}
       const result=await Notification.requestPermission();setPermission(result)
       if(result!=='granted'){setMessage('Autorisation non accordée. Active-la dans les réglages de Safari ou de l’application.');return}
       const registration=await navigator.serviceWorker.ready
@@ -1751,7 +1751,7 @@ function SchoolAdminWorkspace({workspace,userEmail,onSignOut,language='fr',onLan
       <div className="mt-7 space-y-6">
         {menuGroups.map(group=><div key={group.title}>
           <div className="mb-2 px-3 text-[9px] font-black uppercase tracking-[.2em] text-slate-500">{group.title}</div>
-          <nav aria-label={group.title} className="space-y-1">{group.items.filter(Boolean).map(item=><button key={item.id} type="button" onClick={()=>{if(item.classLabel){setSection('students');setSelectedClass(item.classLabel)}else if(item.id.startsWith('invite-')){setStaffMenuView(item.id);setSection('staff');setInvitationForm(v=>({...v,role:item.id==='invite-students'?'student':item.id==='invite-teachers'?'teacher':'general_secretary',student_id:'',target_name:'',target_email:''}))}else{setSection(item.id);if(item.id==='students')setSelectedClass('all')}setMobileNav(false)}} className={`lumo-nav-item w-full min-w-0 flex-nowrap ${section===item.id||(item.classLabel&&section==='students'&&selectedClass===item.classLabel)?'lumo-nav-active':''}`}><item.icon size={17} className="shrink-0"/><span className="min-w-0 flex-1 whitespace-nowrap text-left leading-5">{item.label}</span>{section===item.id&&<span className="ml-auto h-1.5 w-1.5 rounded-full bg-current"/>}</button>)}</nav>
+          <nav aria-label={group.title} className="space-y-1">{group.items.filter(Boolean).map(item=><button key={item.id} type="button" onClick={()=>{if(item.classLabel){setSection('students');setSelectedClass(item.classLabel)}else if(item.id.startsWith('invite-')){setStaffMenuView(item.id);setSection('staff');setInvitationForm(v=>({...v,role:item.id==='invite-students'?'student':item.id==='invite-teachers'?'teacher':'general_secretary',student_id:'',target_name:'',target_email:''}))}else{if(item.id==='staff')setStaffMenuView('team');setSection(item.id);if(item.id==='students')setSelectedClass('all')}setMobileNav(false)}} className={`lumo-nav-item w-full min-w-0 flex-nowrap ${section===item.id||(item.classLabel&&section==='students'&&selectedClass===item.classLabel)?'lumo-nav-active':''}`}><item.icon size={17} className="shrink-0"/><span className="min-w-0 flex-1 whitespace-nowrap text-left leading-5">{item.label}</span>{section===item.id&&<span className="ml-auto h-1.5 w-1.5 rounded-full bg-current"/>}</button>)}</nav>
         </div>)}
       </div>
       <div className="mt-auto pt-7">
