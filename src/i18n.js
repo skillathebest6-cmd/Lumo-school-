@@ -2,6 +2,8 @@
 export const lumoMessages = {
   "en": {
     "Tableau de bord": "Dashboard",
+    "Accès non disponible": "Access unavailable",
+    "Votre compte ne dispose pas des autorisations nécessaires. Contactez l’administration de l’établissement.": "Your account does not have the required permissions. Contact your school administrator.",
     "Vue d’ensemble": "Overview",
     "Établissements": "Schools",
     "Écoles": "Schools",
